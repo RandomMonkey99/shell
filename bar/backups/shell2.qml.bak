@@ -1,0 +1,418 @@
+import QtQuick
+import Quickshell.Services.Mpris
+import QtQuick.Layouts
+import QtQuick.Controls.Fusion
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import "Colors.qml"
+import "."
+ShellRoot {
+    id: root
+
+    // System Status Variables
+    property string wifiname: "Checking..."
+    property string volumeText: "--%"
+    property string backlightText: "--%"
+    property string batteryText: "--%"
+
+    // Colors
+    // Wi-Fi Process
+    Process {
+        id: wifiProc
+        command: ["sh", "-c", "nmcli -t -f NAME connection show --active | head -1"]
+        running: true
+        stdout: SplitParser {
+            onRead: data => {
+                if (data && data.trim() !== "") {
+                    root.wifiname = data.trim() + "  󰤨"
+                } else {
+                    root.wifiname = "Disconnected 󰤭"
+                }
+            }
+        }
+    }
+
+    // Audio Process (wpctl / Pipewire)
+    Process {
+        id: audioProc
+        command: ["sh", "-c", "wpctl get-volume @DEFAULT_AUDIO_SINK@"]
+        running: true
+        stdout: SplitParser {
+            onRead: data => {
+                if (data) {
+                    let parts = data.trim().split(" ")
+                    if (parts.length >= 2) {
+                        let vol = Math.round(parseFloat(parts[1]) * 100)
+                        let isMuted = data.includes("[MUTED]")
+                        root.volumeText = isMuted ? "󰝟" : (vol === "0") ? "󰝟" : `󰕾`
+                    }
+                }
+            }
+        }
+    }
+
+    // Backlight Process (brightnessctl)
+    Process {
+        id: brightnessProc
+        command: ["sh", "-c", "brightnessctl -m | cut -d',' -f4"]
+        running: true
+        stdout: SplitParser {
+            onRead: data => {
+                if (data && data.trim() !== "") {
+                    root.backlightText = "󰃠"
+                } 
+                else {
+                    root.backlightText = "N/A 󰃠"
+                }
+            }
+        }
+    }
+
+    // Battery Process
+    Process {
+        id: batteryProc
+        command: ["sh", "-c", "cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1"]
+        running: true
+        stdout: SplitParser {
+            onRead: data => {
+                if (data && data.trim() !== "") {
+                    root.batteryText = data.trim() + "% 󰁹"
+                } else {
+                    root.batteryText = "N/A 󰂎"
+                }
+            }
+        }
+    }
+
+    // Periodic Refresh Timer
+    Timer {
+        interval: 100
+        running: true
+        repeat: true
+        onTriggered: {
+            wifiProc.running = true
+            audioProc.running = true
+            brightnessProc.running = true
+            batteryProc.running = true
+        }
+    }
+    PanelWindow {
+        id: bar
+        property bool pill: false 
+        property bool floating: true
+        property bool bottom: false
+        WlrLayershell.layer: WlrLayer.Top
+        anchors {
+            top: !bottom 
+            right: true
+            left: true
+            bottom: bottom
+        }
+        margins {
+            right: pill ? 500 : floating ? 10 : 0
+            left: pill ? 500 : floating ? 10 : 0
+            top: floating ? 5 : 0
+            bottom: bottom ? floating ? 5 : 0 : 0
+        }
+        Behavior on margins.right {
+            NumberAnimation {
+                duration: 100
+            }
+        }
+       
+        Behavior on margins.left {
+            NumberAnimation {
+                duration: 100
+            }
+        }
+        implicitHeight: 36
+        color: "transparent"
+        Rectangle {
+            id: barBackground
+            anchors.fill: parent
+            color: Colors.md3.background 
+            border.color: Colors.md3.primary_container
+            border.width:0 
+            bottomLeftRadius: floating ? 32 : bottom ? 0 : 32 
+            bottomRightRadius: floating ? 32 : bottom ? 0 : 32
+            topLeftRadius: bottom ? 32 : 0 
+            topRightRadius: bottom ? 32 : 0
+            radius: bar.floating ? 32 : 0
+
+            // ================= LEFT SECTION =================
+            Row {
+                id: leftSection
+                anchors.left: parent.left
+                anchors.leftMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 19
+                                // Workspaces Container
+                Row {
+                    id: workspaceRow
+                    spacing: 20
+                    anchors.verticalCenter: parent.verticalCenter
+
+                    Repeater {
+                        model: Hyprland.workspaces
+
+                        Item {
+                            width: 24
+                            height: 24
+
+                            property var workspace: Hyprland.workspaces.values.find(ws => ws.id === index + 1) ?? null
+                            property bool isActive: Hyprland.focusedWorkspace?.id === (index + 1)
+                            property real randomRotation: Math.random() * 360
+                            
+                             onIsActiveChanged: {
+                                if (isActive)
+                                    randomRotation = Math.random() * 180 
+                            }
+
+                            Rectangle {
+                                id: workspacetext
+                                width: isActive ? 20 : 14 
+                                height: isActive ? 20 : 14 
+                                radius: 32 
+                                rotation: isActive ? 120 : 0
+                                color: isActive ? Colors.md3.primary : Colors.md3.surface_container_highest
+                                anchors.centerIn: parent
+                                MouseArea {
+                                    anchors.fill: parent
+                                    onClicked: {
+                                        workspaceProc.workspace = index + 1
+                                        workspaceProc.running = true
+                                    }
+                                }
+                                Behavior on width {
+                                    SpringAnimation {
+                                        spring: 10 
+                                        damping: 0.7 
+                                        mass: 5 
+                                    }
+                                }
+                                
+                                Behavior on rotation {
+                                   SpringAnimation {
+                                        spring: 4
+                                        damping: 0.5
+                                        mass: 4
+                                    }
+                                }
+
+                                Behavior on color {
+                                    ColorAnimation {
+                                        duration: 200
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Separator Dot
+                Text {
+                    text: "  "
+                    color: Colors.md3.outline
+                    anchors.verticalCenter: parent.verticalCenter
+                    font.family: "Departure Mono"
+                }
+
+                // Window Title
+                // Label {
+                //    id: windowLabel
+                //    color: Colors.md3.primary
+                //    font.pixelSize: 13
+                //    anchors.verticalCenter: parent.verticalCenter
+                //    width: Math.min(implicitWidth, clock.x - leftSection.x - workspaceRow.width - 40)
+                //    elide: Text.ElideRight
+                //    font.family: "Departure Mono"
+                //    text: {
+                //        const activewindow = Hyprland.activeToplevel
+                //        if (!activewindow || activewindow.workspace?.id !== Hyprland.focusedWorkspace?.id)
+                //            return "Desktop"
+                //        if (activewindow.title.includes("nvim"))
+                //            return ""
+                //        if (activewindow.title.includes("— Mozilla Firefox"))
+                //            return "󰈹"    
+                //        return activewindow.title
+                //    }
+                //}
+            }
+
+            // ================= CENTER SECTION =================
+              
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 10
+                Label {
+                    anchors.verticalCenter: parent.verticalCenter
+                id: clock
+                color: Colors.md3.primary
+                font.pixelSize: 14
+                font.letterSpacing: clockhover.hovered ? 5 : 1 
+                font.weight: Font.Medium
+
+                property var date: new Date()
+
+                Timer {
+                    running: true
+                    repeat: true
+                    interval: 1000
+                    onTriggered: clock.date = new Date()
+                }
+
+                text: {
+                    const hours = this.date.getHours().toString().padStart(2, '0')
+                    const minutes = this.date.getMinutes().toString().padStart(2, '0')
+                    return `<b>${hours} ${minutes}</b>`
+                }
+
+                Behavior on font.letterSpacing {
+                        SpringAnimation {
+                            spring: 10 
+                            damping: 0.7 
+                            mass: 3 
+                        }
+                    }
+
+                HoverHandler {
+                    id: clockhover
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    onClicked: function(mouse) {
+                        bar.pill = !bar.pill
+                    }
+                } 
+
+                
+            }
+            
+            Image {  
+                anchors.verticalCenter: parent.verticalCenter
+                source: player ? player.trackArtUrl : ""  
+                fillMode: Image.PreserveAspectFit
+                width: 27
+                 
+            }  
+            }
+            // ================= RIGHT SECTION =================
+            Row {
+                id: rightSection
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 16
+
+                Label {
+                    color: Colors.md3.primary
+                    font.pixelSize: 13
+                    text: root.wifiname
+                }
+                
+               Item {
+                    id: volumeModule
+
+                    width: volumeHover.hovered ? 140 : volumeText.width
+                    height: rightSection.height
+                    Behavior on width {
+                        NumberAnimation {
+                            duration: 250
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    HoverHandler {
+                        id: volumeHover
+                    }
+                    
+                    VolumeSlider {
+                        anchors.right: volumeText.left
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        width: Math.max(0, parent.width - volumeText.width - 8)
+                        height: 10
+
+                        opacity: volumeHover.hovered ? 1 : 0
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 150
+                            }
+                        }
+                    }
+
+                    Label {
+                        id: volumeText
+
+                        anchors.right: parent.right
+                        anchors.verticalCenter: bar.verticalCenter
+
+                        color: Colors.md3.primary
+                        font.pixelSize: 13
+                            text: root.volumeText
+                    }
+ 
+                }
+
+                Item {
+                    id: backlightModule
+
+                    width: backlightHover.hovered ? 140 : backlightText.width
+                    height: rightSection.height
+                    Behavior on width {
+                        NumberAnimation {
+                            duration: 250
+                            easing.type: Easing.OutCubic
+                        }
+                    }
+
+                    HoverHandler {
+                        id: backlightHover 
+                    }
+                    
+                    BacklightSlider {
+                        anchors.right: backlightText.left
+                        anchors.rightMargin: 8
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        width: Math.max(0, parent.width - backlightText.width - 8)
+                        height: 10
+
+                        opacity: backlightHover.hovered ? 1 : 0
+
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: 150
+                            }
+                        }
+                    }
+
+                    Label {
+                        id: backlightText
+
+                        anchors.right: parent.right
+                        anchors.verticalCenter: bar.verticalCenter
+
+                        color: Colors.md3.primary
+                        font.pixelSize: 13
+                            text: root.backlightText
+                    }
+ 
+                }
+ 
+                Label {
+                    color: Colors.md3.primary
+                    font.pixelSize: 13
+                    text: root.batteryText
+                }
+            }
+        }
+            
+    }
+}

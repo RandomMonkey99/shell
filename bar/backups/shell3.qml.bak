@@ -1,0 +1,632 @@
+
+import Quickshell.Services.Mpris
+import QtQuick.Layouts
+import QtQuick.Controls.Fusion
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import "Colors.qml"
+import "."
+import M3Shapes
+import Quickshell.Services.UPower
+
+ShellRoot {
+    id: root
+    // System Status Variables
+    property string wifiname: "Checking..."
+    property string volumeText: "--%"
+    property string backlightText: "--%"
+    property string batteryText: "--%"
+    property string batteryStatus: "--"
+    property string powerprofilesStatus
+       // Colors
+    // Wi-Fi Process
+    Process {
+        id: wifiProc
+        command: ["sh", "-c", "nmcli -t -f NAME connection show --active | head -1"]
+        running: true
+        stdout: SplitParser {
+            onRead: data => {
+                if (data && data.trim() !== "") {
+                    root.wifiname = data.trim() + "  󰤨"
+                } else {
+                    root.wifiname = "Disconnected 󰤭"
+                }
+            }
+        }
+    }
+
+    // Audio Process (wpctl / Pipewire)
+    Process {
+        id: audioProc
+        command: ["sh", "-c", "wpctl get-volume @DEFAULT_AUDIO_SINK@"]
+        running: true
+        stdout: SplitParser {
+            onRead: data => {
+                if (data) {
+                    let parts = data.trim().split(" ")
+                    if (parts.length >= 2) {
+                        let vol = Math.round(parseFloat(parts[1]) * 100)
+                        let isMuted = data.includes("[MUTED]")
+                        root.volumeText = isMuted ? "󰝟" : (vol === "0") ? "󰝟" : `󰕾`
+                    }
+                }
+            }
+        }
+    }
+
+    // Backlight Process (brightnessctl)
+    Process {
+        id: brightnessProc
+        command: ["sh", "-c", "brightnessctl -m | cut -d',' -f4"]
+        running: true
+        stdout: SplitParser {
+            onRead: data => {
+                if (data && data.trim() !== "") {
+                    root.backlightText = "󰃠"
+                } 
+                else {
+                    root.backlightText = "N/A 󰃠"
+                }
+            }
+        }
+    }
+
+    // Battery Process
+    Process {
+        id: batteryProc
+        command: ["sh", "-c", "cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1"]
+        running: true
+        stdout: SplitParser {
+            onRead: data => {
+                if (data && data.trim() !== "") {
+                    root.batteryText = data.trim()
+                } else {
+                    root.batteryText = "N/A 󰂎"
+                }
+            }
+        }
+    }
+     
+    // Periodic Refresh Timer
+    Timer {
+        interval: 100
+        running: true
+        repeat: true
+        onTriggered: {
+            wifiProc.running = true
+            audioProc.running = true
+            brightnessProc.running = true
+            batteryProc.running = true
+        }
+    }
+    PanelWindow {
+        id: bar
+        property bool pill: false 
+        property bool floating: true
+        property bool bottom: false
+        WlrLayershell.layer: WlrLayer.Top
+        anchors {
+            top: !bottom 
+            right: true
+            left: true
+            bottom: bottom
+        }
+        margins {
+            right: pill ? 500 : floating ? 10 : 0
+            left: pill ? 500 : floating ? 10 : 0
+            top: floating ? 5 : 0
+            bottom: bottom ? floating ? 5 : 0 : 0
+        }
+        Behavior on margins.right {
+            NumberAnimation {
+                duration: 100
+            }
+        }
+       
+        Behavior on margins.left {
+            NumberAnimation {
+                duration: 100
+            }
+        }
+        implicitHeight: 36
+        color: "transparent"
+        Rectangle {
+            id: barBackground
+            anchors.fill: parent
+            color: Colors.md3.surface_container
+            border.color: Colors.md3.primary_container
+            border.width:0 
+            bottomLeftRadius: floating ? 32 : bottom ? 0 : 32 
+            bottomRightRadius: floating ? 32 : bottom ? 0 : 32
+            topLeftRadius: bottom ? 32 : 0 
+            topRightRadius: bottom ? 32 : 0
+            radius: bar.floating ? 32 : 0
+
+            // ================= LEFT SECTION =================
+            Row {
+                id: leftSection
+                anchors.left: parent.left
+                anchors.leftMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 19
+                Rectangle { 
+                    width: workspaceRow.width
+                    height: workspaceRow.height
+                    radius: 16
+                    color: Colors.md3.secondary_container
+                    Row {
+                        id: workspaceRow
+                        spacing: 20
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        Repeater {
+                            model: Hyprland.workspaces
+                            
+                            Item {
+    id: workspaceItem
+
+    width: workspacetext.width + 4
+    height: 24
+
+    property var workspace: Hyprland.workspaces.values.find(
+        ws => ws.id === index + 1
+    ) ?? null
+
+    property bool isActive: Hyprland.focusedWorkspace?.id === (index + 1)
+
+    readonly property var roundedShapes: [
+        MaterialShape.Square,
+        MaterialShape.Arch,
+        MaterialShape.SemiCircle,
+        MaterialShape.Oval,
+        MaterialShape.Triangle,
+        MaterialShape.Gem,
+        MaterialShape.Sunny
+    ]
+
+    function randomizeShape() {
+        workspaceShape.shape =
+            roundedShapes[Math.floor(Math.random() * roundedShapes.length)]
+    }
+
+    onIsActiveChanged: {
+        if (isActive)
+            randomizeShape()
+    }
+
+    Rectangle {
+        id: workspacetext
+
+        width: 20
+        height: 20
+        radius: 32
+        rotation: isActive ? 0 : 180
+        color: "transparent"
+        anchors.centerIn: parent
+
+        MouseArea {
+            anchors.fill: parent
+
+            onClicked: {
+                workspaceProc.workspace = index + 1
+                workspaceProc.running = true
+            }
+        }
+
+        Rectangle {
+            visible: !workspaceItem.isActive
+            color: Colors.md3.surface_container
+            width: 10
+            height: 10
+            radius: 16
+            anchors.centerIn: parent
+        }
+
+        MaterialShape {
+            id: workspaceShape
+
+            width: 15 
+            height: 15
+            anchors.centerIn: parent
+
+            color: Colors.md3.primary
+            visible: workspaceItem.isActive
+
+            shape: MaterialShape.Circle
+            animationDuration: 500
+            animationEasing.type: Easing.OutBounce
+        }
+
+        Behavior on rotation {
+            SpringAnimation {
+                spring: 4
+                damping: 0.5
+                mass: 4
+            }
+        }
+    }
+}
+                            
+                        }
+                    } 
+                }
+            }
+
+            // ================= CENTER SECTION =================
+              
+            Row {
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.horizontalCenter: parent.horizontalCenter
+                spacing: 10
+                Rectangle {
+                    height: 25 
+                    width: clock.width + 20
+                    radius: 16 
+                    color: Colors.md3.secondary_container
+                    Label {
+                       anchors.centerIn: parent 
+                    id: clock
+                    color: Colors.md3.primary
+                    font.pixelSize: 14
+                    font.letterSpacing: clockhover.hovered ? 5 : 1 
+                    font.weight: Font.Medium
+
+                    property var date: new Date()
+
+                    Timer {
+                        running: true
+                        repeat: true
+                        interval: 1000
+                        onTriggered: clock.date = new Date()
+                    }
+
+                    text: {
+                        const hours = this.date.getHours().toString().padStart(2, '0')
+                        const minutes = this.date.getMinutes().toString().padStart(2, '0')
+                        return `  <b>${hours} ${minutes}</b>  `
+                    }
+
+                    Behavior on font.letterSpacing {
+                            SpringAnimation {
+                                spring: 10 
+                                damping: 0.7 
+                                mass: 3 
+                            }
+                        }
+
+                    HoverHandler {
+                        id: clockhover
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: function(mouse) {
+                            bar.pill = !bar.pill
+                        }
+                    } 
+                } 
+            }
+            
+            Image {  
+                id: trackart
+                anchors.verticalCenter: parent.verticalCenter
+                source: player.trackArtUrl
+                visible: player
+                fillMode: Image.PreserveAspectFit
+                width: 27
+                 
+            }  
+            }
+            // ================= RIGHT SECTION =================
+            Row {
+                id: rightSection
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 3 
+                Rectangle {
+                    width: wifiText.width
+                    height: 25
+                    radius: 4 
+                    topLeftRadius: 16
+                    bottomLeftRadius: 16
+                    color: Colors.md3.secondary_container
+                    Label {
+                        anchors.centerIn: parent
+                        id: wifiText
+                        color: Colors.md3.primary
+                        font.pixelSize: 13
+                        text: "   " + root.wifiname + "   "
+                    }
+                }
+                Rectangle {
+                    width: volumeModule.width
+                    height: 25
+                    radius: volumeHover.hovered ? 16 : 4 
+                    color: Colors.md3.secondary_container
+                    Behavior on radius {
+                        NumberAnimation {
+                            duration: 100
+                        }
+                    }
+                    Item {
+                        id: volumeModule
+
+                        width: volumeHover.hovered ? 140 : volumeText.width
+                        height: rightSection.height
+                        Behavior on width {
+                            NumberAnimation {
+                                duration: 250
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        HoverHandler {
+                            id: volumeHover
+                        }
+                        
+                        VolumeSlider {
+                            anchors.right: volumeText.left
+                            anchors.leftMargin: 10 
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            width: Math.max(0, parent.width - volumeText.width - 8)
+                            height: 10
+
+                            opacity: volumeHover.hovered ? 1 : 0
+
+                            Behavior on opacity {
+                                NumberAnimation {
+                                    duration: 150
+                                }
+                            }
+                        }
+                    }
+                    Label {
+                        id: volumeText
+
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+
+                        color: Colors.md3.primary
+                        font.pixelSize: 13
+                        text: "   " + root.volumeText + "    "
+                    }
+ 
+                }
+                Rectangle {
+    id: backlightContainer
+
+    width: backlightModule.width
+    height: 25
+    radius: backlightHover.hovered ? 16 : 4
+    color: Colors.md3.secondary_container
+
+    Behavior on radius {
+        NumberAnimation { duration: 100 }
+    }
+
+    Behavior on width {
+        NumberAnimation {
+            duration: 250
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    Item {
+        id: backlightModule
+
+        width: backlightHover.hovered ? 140 : 26
+        height: parent.height
+        anchors.verticalCenter: parent.verticalCenter
+
+        HoverHandler {
+            id: backlightHover
+        }
+
+        BacklightSlider {
+            id: backlightSlider
+
+            anchors.left: parent.left
+            anchors.leftMargin: 10
+            anchors.right: backlightText.left
+            anchors.rightMargin: 8
+            anchors.verticalCenter: parent.verticalCenter
+
+            height: 10
+            opacity: backlightHover.hovered ? 1 : 0
+
+            Behavior on opacity {
+                NumberAnimation { duration: 150 }
+            }
+        }
+
+        MaterialShape {
+            id: backlightText
+
+            width: 13
+            height: 13
+
+            // Center when collapsed; align right when expanded.
+            x: backlightHover.hovered
+               ? parent.width - width - 5
+               : (parent.width - width) / 2
+
+            anchors.verticalCenter: parent.verticalCenter
+
+            color: Colors.md3.primary
+            shape: MaterialShape.Sunny
+
+            Behavior on x {
+                NumberAnimation {
+                    duration: 250
+                    easing.type: Easing.OutCubic
+                }
+            }
+
+            // Assumes BacklightSlider.value ranges from 0 to 100.
+
+            Behavior on rotation {
+                NumberAnimation {
+                    duration: 180
+                    easing.type: Easing.OutCubic
+                }
+            }
+        }
+    }
+}
+                Rectangle {
+                    id: powerprofilesContainer
+                    width: 85 
+                    height: 25
+                    radius: 4 
+                    bottomRightRadius: 16
+                    topRightRadius: 16
+                    color: Colors.md3.secondary_container
+                    visible: false
+                    Row {
+                        spacing: 5
+                        anchors.centerIn: parent
+                        Rectangle {
+                            width: 20 
+                            height: 20
+                            anchors.verticalCenter: parent.verticalCenter
+                            color: "#a6d394"
+                            radius: powerSaverHover.hovered ? 16 : 4
+                            Text {
+                                text: ""
+                                anchors.centerIn: parent
+                            }
+                            TapHandler {
+                                onTapped: {
+                                    PowerProfiles.profile = PowerProfile.PowerSaver
+                                    batteryprogress.visible = true
+                                    powerprofilesContainer.visible = false
+                                }
+                            }
+                            HoverHandler {
+                                id: powerSaverHover
+                            }
+                            Behavior on radius {
+                                NumberAnimation {
+                                    duration: 100
+                                }
+                            }
+                        }
+                        Rectangle {
+                            width: 20 
+                            height: 20
+                            anchors.verticalCenter: parent.verticalCenter
+                            radius: balancedHover.hovered ? 16 :4
+                            color: "#afc6ff"                            
+                            Text {
+                                text: "󰗑"
+                                anchors.centerIn: parent
+                            }
+                            TapHandler {
+                                onTapped: {
+                                    PowerProfiles.profile = PowerProfile.Balanced
+                                    batteryprogress.visible = true
+                                    powerprofilesContainer.visible = false
+                                }
+                            }
+                            HoverHandler {
+                                id: balancedHover
+                            }
+                            Behavior on radius {
+                                NumberAnimation {
+                                    duration: 100
+                                }
+                            }
+                        } 
+                        Rectangle {
+                            width: 20 
+                            height: 20
+                            anchors.verticalCenter: parent.verticalCenter
+                            radius: performanceHover.hovered ? 16 : 4
+                            color: "#ffb4ab"
+                            Text {
+                                text: ""
+                                anchors.centerIn: parent
+                            }
+                            TapHandler {
+                                onTapped: {
+                                    PowerProfiles.profile = PowerProfile.Performance
+                                    batteryprogress.visible = true
+                                    powerprofilesContainer.visible = false
+                                }
+                            }
+                            HoverHandler {
+                                id: performanceHover
+                            }
+                            Behavior on radius {
+                                NumberAnimation {
+                                    duration: 100
+                                }
+                            }
+                        }
+                    }
+                }
+                ProgressBar {
+                    id: batteryprogress
+                    value: root.batteryText / 100
+                    width: 50
+                    
+                    anchors.verticalCenter: parent.verticalCenter 
+                    background:  Rectangle {
+                        width: 50
+                        height: 25
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.centerIn: parent
+                        radius: batteryHover.hovered ? 16 : 4 
+                        bottomRightRadius: 16
+                        topRightRadius: 16
+                        color: Colors.md3.surface_container_highest
+                        Behavior on radius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                    }
+                    contentItem: Item {
+                        implicitWidth: 50 
+                        implicitHeight: 25 
+
+                        // Progress indicator for determinate state.
+                        Rectangle {
+                            width: batteryprogress.visualPosition * parent.width
+                            height: parent.height
+                            radius: 4
+                            bottomRightRadius: 16
+                            topRightRadius: 16
+                            color: Colors.md3.secondary_container
+                            HoverHandler {
+                                id: batteryhighlighthover
+                            }
+                        }
+                         
+                        Label {
+                            id: battery
+                            text: "<b>" + root.batteryText + "</b>"
+                            anchors.centerIn: parent
+                            color: Colors.md3.primary
+                            
+                        }
+                    }
+                    TapHandler {
+                        onTapped: {
+                            batteryprogress.visible = false
+                            powerprofilesContainer.visible = true
+                       }    
+                   }
+                   HoverHandler {
+                       id: batteryHover
+                   }
+                }
+            }
+        }    
+    }
+}

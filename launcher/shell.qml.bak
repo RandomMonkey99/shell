@@ -1,0 +1,430 @@
+
+import Quickshell
+import Quickshell.Widgets
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Quickshell.Wayland
+
+PanelWindow {
+    id: root
+
+    WlrLayershell.layer: WlrLayer.overlay
+    WlrLayershell.namespace: "launcher"
+
+    anchors {
+        top: true
+        bottom: true
+        left: true
+        right: true
+    }
+
+    focusable: true
+    color: "transparent"
+
+    property string query: ""
+
+    readonly property int maxCardHeight: 660
+    readonly property int searchHeight: 56
+    readonly property int cardMargins: 48
+    readonly property int layoutSpacing: 16
+    readonly property int delegateHeight: 46
+    readonly property int delegateSpacing: 4
+
+    readonly property int maxListHeight:
+        maxCardHeight - cardMargins - searchHeight - layoutSpacing
+
+    readonly property int desiredListHeight:
+        filtered.values.length === 0
+        ? delegateHeight
+        : filtered.values.length * delegateHeight
+            + (filtered.values.length - 1) * delegateSpacing
+
+    function launchSelected() {
+        const entry = results.currentItem?.modelData
+
+        if (!entry)
+            return
+
+        entry.execute()
+        Qt.quit()
+    }
+
+    ScriptModel {
+        id: filtered
+
+        values: {
+            const entries = [...DesktopEntries.applications.values]
+            const q = root.query.trim().toLowerCase()
+
+            if (q === "")
+                return entries
+
+            return entries.filter(entry =>
+                (entry.name || "").toLowerCase().includes(q) ||
+                (entry.comment || "").toLowerCase().includes(q) ||
+                (entry.genericName || "").toLowerCase().includes(q)
+            )
+        }
+    }
+
+    MouseArea {
+        anchors.fill: parent
+        onClicked: Qt.quit()
+    }
+
+    Rectangle {
+        id: card
+
+        width: Math.min(600, root.width - 32)
+
+        height: Math.min(
+            root.maxCardHeight,
+            root.cardMargins
+                + root.searchHeight
+                + root.layoutSpacing
+                + Math.max(
+                    root.delegateHeight,
+                    Math.min(root.desiredListHeight, root.maxListHeight)
+                )
+        )
+
+        anchors {
+            bottom: parent.bottom
+            horizontalCenter: parent.horizontalCenter
+            topMargin: -10
+        }
+
+        radius: 28
+        bottomLeftRadius: 0
+        bottomRightRadius: 0
+
+        color: Colors.md3.surface_container
+
+        Behavior on height {
+            NumberAnimation {
+                duration: 350
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: mouse.accepted = true
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 24
+            spacing: 16
+
+                        // Application list
+            ClippingRectangle {
+                id: listClip
+
+                Layout.fillWidth: true
+
+                Layout.preferredHeight: Math.max(
+                    root.delegateHeight,
+                    Math.min(root.desiredListHeight, root.maxListHeight)
+                )
+
+                Layout.minimumHeight: root.delegateHeight
+
+                color: "transparent"
+                radius: 16
+
+                Behavior on Layout.preferredHeight {
+                    NumberAnimation {
+                        duration: 350
+                        easing.type: Easing.OutCubic
+                    }
+                }
+
+                // Nothing found message
+                Text {
+                    anchors.centerIn: parent
+
+                    visible: filtered.values.length === 0
+
+                    text: "Nothing found"
+
+                    color: Colors.md3.on_surface_variant
+                    font.pixelSize: 14
+                    font.weight: Font.Medium
+                }
+
+                ListView {
+                    id: results
+
+                    anchors.fill: parent
+
+                    visible: count > 0
+
+                    clip: true
+                    spacing: root.delegateSpacing
+
+                    model: filtered.values
+
+                    currentIndex: filtered.values.length > 0 ? 0 : -1
+
+                    boundsBehavior: Flickable.StopAtBounds
+                    maximumFlickVelocity: 2000
+                    flickDeceleration: 1200
+
+                    delegate: Rectangle {
+                        id: appDelegate
+
+                        required property var modelData
+                        required property int index
+
+                        width: results.width
+                        height: root.delegateHeight
+
+                        radius: ListView.isCurrentItem ? 32 : 8
+
+                        color: ListView.isCurrentItem
+                            ? Colors.md3.secondary_container
+                            : Colors.md3.surface_container_highest
+
+                        topLeftRadius: index === 0 ? 32 :
+                           ListView.isCurrentItem ? 32 : 8
+
+                        topRightRadius: index === 0 ? 32 :
+                            ListView.isCurrentItem ? 32 : 8
+
+                        bottomLeftRadius:
+                            index === ListView.view.count - 1 ? 32 :
+                            ListView.isCurrentItem ? 32 : 8
+
+                        bottomRightRadius:
+                            index === ListView.view.count - 1 ? 32 :
+                            ListView.isCurrentItem ? 32 : 8
+
+                        Behavior on radius {
+                            NumberAnimation {
+                                duration: 200
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        Behavior on topLeftRadius {
+                            NumberAnimation {
+                                duration: 200
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        Behavior on topRightRadius {
+                            NumberAnimation {
+                                duration: 200
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        Behavior on bottomLeftRadius {
+                            NumberAnimation {
+                                duration: 200
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        Behavior on bottomRightRadius {
+                            NumberAnimation {
+                                duration: 200
+                                easing.type: Easing.OutCubic
+                            }
+                        }
+
+                        RowLayout {
+                            anchors.fill: parent
+
+                            anchors.leftMargin: 14
+                            anchors.rightMargin: 14
+
+                            spacing: 14
+
+                                    
+        
+Item {
+    Layout.preferredWidth: 32
+    Layout.preferredHeight: 32
+
+    // Actual application icon
+    IconImage {
+        id: appIcon
+
+        anchors.fill: parent
+        implicitSize: 32
+
+        source: appDelegate.modelData.icon
+            ? Quickshell.iconPath(appDelegate.modelData.icon, true)
+            : ""
+
+        visible: source !== "" && status === Image.Ready
+    }
+
+    // Four-square Material icon
+    Item {
+        anchors.fill: parent
+
+        visible: !appIcon.visible
+
+        Grid {
+            anchors.centerIn: parent
+            columns: 2
+            spacing: 3
+
+            Repeater {
+                model: 4
+
+                Rectangle {
+                    required property int index
+                    rotation: index == 1 ? 45 : 0
+                    width: 9
+                    height: 9
+                    radius: 2
+                    color: Colors.md3.primary
+                }
+            }
+        }
+    }
+}
+
+
+                            // Application name
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 3
+
+                                Text {
+                                    Layout.fillWidth: true
+
+                                    text: appDelegate.modelData.name
+                                        || "Unnamed application"
+
+                                    color: Colors.md3.on_surface
+
+                                    font.pixelSize: 15
+
+                                    elide: Text.ElideRight
+                                }
+                            }
+                        }
+
+                        HoverHandler {
+                            id: mainHover
+
+                            onHoveredChanged: {
+                                if (hovered)
+                                    results.currentIndex = appDelegate.index
+                            }
+                        }
+
+                        MouseArea {
+                            anchors.fill: parent
+
+                            onClicked: {
+                                results.currentIndex = appDelegate.index
+                                root.launchSelected()
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Search field
+            TextField {
+                id: search
+
+                Layout.fillWidth: true
+                Layout.preferredHeight: root.searchHeight
+
+                placeholderText: "Search applications"
+                placeholderTextColor: Colors.md3.on_surface_variant
+
+                text: root.query
+                color: Colors.md3.on_surface
+
+                font.pixelSize: 16
+
+                leftPadding: 16
+                rightPadding: 16
+
+                selectByMouse: true
+                verticalAlignment: TextInput.AlignVCenter
+
+                cursorDelegate: Rectangle {
+                    width: 2
+                    radius: 1
+                    color: Colors.md3.primary
+                }
+
+                background: Rectangle {
+                    radius: 12
+
+                    color: search.activeFocus
+                        ? Colors.md3.surface_container_highest
+                        : Colors.md3.surface_container_high
+
+                    border.width: search.activeFocus ? 2 : 1
+
+                    border.color: search.activeFocus
+                        ? Colors.md3.primary
+                        : Colors.md3.outline_variant
+
+                    Behavior on color {
+                        ColorAnimation { duration: 150 }
+                    }
+
+                    Behavior on border.color {
+                        ColorAnimation { duration: 150 }
+                    }
+                }
+
+                onTextChanged: {
+                    root.query = text
+                    results.currentIndex =
+                        filtered.values.length > 0 ? 0 : -1
+                }
+
+                Keys.onEscapePressed: event => {
+                    Qt.quit()
+                    event.accepted = true
+                }
+
+                Keys.onDownPressed: event => {
+                    if (results.count > 0)
+                        results.currentIndex =
+                            (results.currentIndex + 1) % results.count
+
+                    event.accepted = true
+                }
+
+                Keys.onUpPressed: event => {
+                    if (results.count > 0)
+                        results.currentIndex =
+                            (results.currentIndex - 1 + results.count)
+                            % results.count
+
+                    event.accepted = true
+                }
+
+                Keys.onReturnPressed: event => {
+                    root.launchSelected()
+                    event.accepted = true
+                }
+
+                Keys.onEnterPressed: event => {
+                    root.launchSelected()
+                    event.accepted = true
+                }
+            }
+        }
+    }
+
+    Component.onCompleted: {
+        search.forceActiveFocus()
+    }
+}
+
