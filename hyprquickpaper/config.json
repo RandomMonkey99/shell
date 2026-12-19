@@ -3,7 +3,7 @@
     "cache_path": "~/.cache/quickshell/thumbs/",
     "wallpaper_tool": "awww",
     "number_of_pictures": 7,
-    "border_color": "#73342b",
+    "border_color": "#2d4678",
     "cache_batch_size": 20,
     "stable_copy_path": "",
     "video_extensions": ["mp4", "webm", "mov", "avi", "mkv", "gif", "m4v", "flv", "wmv", "mpeg", "3gp"],

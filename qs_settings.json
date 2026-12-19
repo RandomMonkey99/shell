@@ -1,0 +1,15 @@
+{
+  "bar": {
+    "show_workspaces": true,
+    "number": 28,
+    "show_windowtitle": true,
+    "show_clock": true,
+    "show_player": true,
+    "show_network": true,
+    "show_battery": true,
+    "show_backlight": true,
+    "show_volume": true,
+    "height": 36,
+    "position": "top"
+  }
+}

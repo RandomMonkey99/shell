@@ -1,4 +1,5 @@
 import Quickshell
+import "Settings.qml"
 import Quickshell.Wayland
 import QtQuick
 import QtQuick.Shapes
@@ -26,6 +27,8 @@ Scope {
             Quickshell.inhibitReloadPopup()
         }
     }
+
+    
 
     // --------------------------------------------------
     // Left edge
@@ -63,7 +66,19 @@ Scope {
 
         implicitHeight: border.borderWidth
         color: border.borderColor
-
+        Rectangle {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 1200
+            height: parent.height
+            color: "transparent"
+            HoverHandler {
+                onHoveredChanged: {
+                    if (hovered) {
+                        Quickshell.execDetached(["qs", "-c", "launcher", "ipc", "call", "launcher", "open"])
+                    }
+                }
+            }
+        }
     }
 
     // --------------------------------------------------
@@ -107,10 +122,9 @@ Scope {
         Shape {
             anchors.fill: parent
 
-            preferredRendererType: Shape.CurveRenderer
             ShapePath {
                 strokeWidth: 0
-                fillColor: "#271d1c"
+                fillColor:  Colors.md3.surface_container
                 startX: 0
                 startY: border.cornerRadius
 
@@ -159,11 +173,10 @@ Scope {
         Shape {
             anchors.fill: parent
 
-            preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
                 strokeWidth: 0
-                fillColor: "#271d1c"
+                fillColor: Colors.md3.surface_container
 
                 startX: 0
                 startY: 0
@@ -213,12 +226,10 @@ Scope {
         Shape {
             anchors.fill: parent
 
-            preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
                 strokeWidth: 0
-                fillColor: "#271d1c"
-
+                fillColor: Colors.md3.surface_container
                 startX: border.cornerRadius
                 startY: border.cornerRadius
 
@@ -267,11 +278,10 @@ Scope {
         Shape {
             anchors.fill: parent
 
-            preferredRendererType: Shape.CurveRenderer
 
             ShapePath {
                 strokeWidth: 0
-                fillColor: "#271d1c"
+                fillColor: Colors.md3.surface_container
 
                 startX: 0
                 startY: border.cornerRadius

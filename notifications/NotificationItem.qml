@@ -1,4 +1,3 @@
-
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -14,7 +13,7 @@ Rectangle {
     property bool entered: false
     property bool hovering: false
 
-    readonly property color surface: Colors.md3.surface_container
+    readonly property color surface: Colors.md3.surface_container_high
     readonly property color foreground: Colors.md3.on_surface
     readonly property color accent: Colors.md3.primary
 
@@ -26,23 +25,9 @@ Rectangle {
     implicitHeight: cardContent.implicitHeight + 28
 
     radius: 16 
-    color: false ? "transparent"  : Colors.md3.surface_container
-    scale: entered ? 1 : 0.92
+    color: Colors.md3.surface_container_high
+    scale: 1
     clip: true
-    
-    Behavior on opacity {
-        NumberAnimation {
-            duration: 220
-            easing.type: Easing.OutCubic
-        }
-    }
-
-    Behavior on scale {
-        NumberAnimation {
-            duration: 260
-            easing.type: Easing.OutBack
-        }
-    }
 
     Component.onCompleted: Qt.callLater(() => {
         entered = true
@@ -113,7 +98,6 @@ Rectangle {
                         if (icon.includes("://"))
                             return icon
 
-                        // Resolve a themed icon name through Qt.
                         return "image://icon/" + icon
                     }
 
@@ -155,11 +139,13 @@ Rectangle {
                 elide: Text.ElideRight
                 verticalAlignment: Text.AlignVCenter
             }
+
             Rectangle {
                 Layout.preferredWidth: 30 
                 Layout.preferredHeight: 30
                 color: trashcanhover.hovered ? Colors.md3.error : Colors.md3.error_container
                 radius: trashcanhover.hovered ? 16 : 8
+                
                 Text {
                     anchors.centerIn: parent
                     id: trashcan
@@ -180,6 +166,7 @@ Rectangle {
                         id: trashcanhover
                     }
                 }
+                
                 Behavior on radius {
                     NumberAnimation {
                         duration: 50 
@@ -188,7 +175,7 @@ Rectangle {
             }
         }
 
-        // SUMMARY AND BODY: aligned vertically
+        // SUMMARY AND BODY
         ColumnLayout {
             Layout.fillWidth: true
             spacing: 5
@@ -217,69 +204,85 @@ Rectangle {
             }
         }
         
-RowLayout {
-    Layout.fillWidth: true
-    spacing: 8
-
-    visible: root.notification.hasInlineReply
-
-    TextField {
-        id: replyField
-
-    Layout.fillWidth: true
-    implicitHeight: 38
-
-    focus: false
-    activeFocusOnTab: true
-
-    TapHandler {
-        onTapped: {
-            replyField.forceActiveFocus(Qt.MouseFocusReason)
-        }
-    }
-
-           placeholderText:
-            root.notification.inlineReplyPlaceholder || "Write a reply..."
-
-        color: root.foreground
-        placeholderTextColor: Qt.alpha(root.foreground, 0.55)
-        selectionColor: root.accent
-        selectedTextColor: root.surface
-
-        background: Rectangle {
-            radius: 10
-            color: Qt.alpha(root.accent, 0.07)
-            border.width: 1
-            border.color: replyField.activeFocus
-                ? root.accent
-                : Qt.alpha(root.foreground, 0.2)
-        }
-
-        onAccepted: {
-            if (text.trim().length === 0)
-                return
-
-            root.notification.sendInlineReply(text)
-            text = ""
-        }
-    }
-
-    Button {
-        text: "Send"
-        implicitHeight: 38
-        enabled: replyField.text.trim().length > 0
-
-        onClicked: {
-            root.notification.sendInlineReply(replyField.text)
-            replyField.text = ""
-        }
-    }
-}
-
-        // ACTION BUTTONS
+        // INLINE REPLY SECTION
         RowLayout {
             Layout.fillWidth: true
+            spacing: 8
+            visible: root.notification.hasInlineReply
+
+            TextField {
+                id: replyField
+
+                Layout.fillWidth: true
+                implicitHeight: 38
+
+                focus: false
+                activeFocusOnTab: true
+
+                TapHandler {
+                    onTapped: {
+                        replyField.forceActiveFocus(Qt.MouseFocusReason)
+                    }
+                }
+
+                placeholderText: root.notification.inlineReplyPlaceholder || "Write a reply..."
+                leftPadding: 12
+                rightPadding: 12
+                color: root.foreground
+                placeholderTextColor: Qt.alpha(root.foreground, 0.55)
+                selectionColor: root.accent
+                selectedTextColor: root.surface
+
+                background: Rectangle {
+                    radius: 32
+                    color: Colors.md3.surface_container_high
+                    topRightRadius: 8
+                    bottomRightRadius: 8
+                }
+
+                onAccepted: {
+                    if (text.trim().length === 0)
+                        return
+
+                    root.notification.sendInlineReply(text)
+                    text = ""
+                    root.notification.dismiss()
+                }
+            }
+
+            Button {
+                text: "  󰒊  "
+                implicitHeight: 38
+                implicitWidth: 38
+                enabled: replyField.text.trim().length > 0
+
+                onClicked: {
+                    root.notification.sendInlineReply(replyField.text)
+                    replyField.text = ""
+                    root.notification.dismiss()
+                }
+
+                contentItem: Text {
+                    text: parent.text
+                    color: parent.enabled ? Colors.md3.on_primary : Colors.md3.surface_container_highest
+                    font.pixelSize: 11
+                    font.weight: Font.Medium
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+                background: Rectangle {
+                    radius: 10
+                    color: parent.enabled ? Colors.md3.primary : Colors.md3.surface_container_high
+                }
+            }
+        }
+
+        // ACTION BUTTONS (using a Flow or a RowLayout with wrap capabilities)
+        Flow {
+            Layout.fillWidth: true
             spacing: 6
+            visible: root.notification.actions.length > 0
 
             Repeater {
                 model: root.notification.actions
@@ -287,11 +290,16 @@ RowLayout {
                 delegate: Button {
                     required property var modelData
 
-                    Layout.fillWidth: true
+                    // Give buttons a nice share of width or let them size automatically based on text length
                     implicitHeight: 32
+                    implicitWidth: Math.max(80, contentItem.implicitWidth + 24)
 
                     text: modelData.text
-                    onClicked: modelData.invoke()
+                    
+                    onClicked: {
+                        modelData.invoke()
+                        root.notification.dismiss()
+                    }
 
                     contentItem: Text {
                         text: parent.text
@@ -313,4 +321,3 @@ RowLayout {
         }
     }
 }
-

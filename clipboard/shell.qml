@@ -1,18 +1,19 @@
-
 import Quickshell
+import Quickshell.Widgets
 import Quickshell.Io
 import Quickshell.Wayland
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "Colors.md3.qml"
+import "./components/"
+import "Colors.qml"
 
 PanelWindow {
     id: root
 
-    WlrLayershell.namespace: "clipboard"
     WlrLayershell.layer: WlrLayer.Overlay
-    exclusionMode: ExclusionMode.Ignore
+    WlrLayershell.namespace: "clipboard"
+    WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
 
     anchors {
         top: true
@@ -21,284 +22,405 @@ PanelWindow {
         right: true
     }
 
-    color: "transparent"
     visible: true
-
-    property var entries: []
-    property string searchText: ""
-    property string pendingEntry: ""
-
-    Component.onCompleted: {
-        listProcess.running = true
-    }
-    
     focusable: true
+    color: "transparent"
+
+    property string query: ""
+    property var rawItems: []
+    property bool hadFocus: false
+
+    readonly property int maxCardHeight: 660
+    readonly property int minCardHeight: 0
+    readonly property int searchHeight: 56
+    readonly property int cardPadding: 20
+    readonly property int layoutSpacing: 16
+    readonly property int delegateHeight: 46
+    readonly property int delegateSpacing: 4
+
+    readonly property var filteredItems: {
+        const q = root.query.trim().toLowerCase()
+        if (q === "")
+            return root.rawItems
+        return root.rawItems.filter(item => item.text.toLowerCase().includes(q))
+    }
+
+    readonly property int desiredListHeight:
+        filteredItems.length === 0
+        ? delegateHeight
+        : filteredItems.length * delegateHeight
+            + (filteredItems.length - 1) * delegateSpacing
 
     function refresh() {
-        if (!listProcess.running)
-            listProcess.running = true
+        listProcess.running = true
     }
 
-    function copyEntry(entry) {
-        pendingEntry = entry
+    function copyItem(id) {
+        copyProcess.command = ["sh", "-c", `cliphist decode ${id} | wl-copy`]
         copyProcess.running = true
     }
 
-    function deleteEntry(entry) {
-        deleteProcess.entry = entry
+    function deleteItem(id) {
+        deleteProcess.command = ["sh", "-c", `printf "${id}\t" | cliphist delete`]
         deleteProcess.running = true
     }
-    Keys.onEscapePressed: event => {
-        Qt.quit()
+
+    function wipeAll() {
+        wipeProcess.running = true
     }
-    // Clipboard history
+
+    Component.onCompleted: {
+        root.refresh()
+        search.forceActiveFocus()
+    }
+
+    // --- Backend Processes ---
     Process {
         id: listProcess
-
         command: ["cliphist", "list"]
-
         stdout: StdioCollector {
             onStreamFinished: {
-                let result = []
-
-                for (let line of text.split("\n")) {
-                    if (!line.trim())
+                const lines = this.text.trim().split("\n")
+                const parsed = []
+                for (let line of lines) {
+                    if (!line)
                         continue
-
-                    let separator = line.indexOf("\t")
-                    if (separator < 0)
-                        continue
-
-                    let id = line.substring(0, separator)
-                    let preview = line.substring(separator + 1)
-
-                    result.push({
-                        id: id,
-                        preview: preview,
-                        raw: line,
-                        isImage: preview.includes("image/")
-                    })
+                    const tabIdx = line.indexOf("\t")
+                    if (tabIdx !== -1) {
+                        const id = line.substring(0, tabIdx)
+                        const preview = line.substring(tabIdx + 1)
+                        parsed.push({
+                            id: id,
+                            text: preview,
+                            isImage: preview.startsWith("[[ binary data")
+                        })
+                    }
                 }
-
-                root.entries = result
+                root.rawItems = parsed
+                results.currentIndex = root.filteredItems.length > 0 ? 0 : -1
             }
         }
     }
 
-    // Copy selected entry
     Process {
         id: copyProcess
-
-        command: ["sh", "-c", "cliphist decode | wl-copy"]
-        stdinEnabled: true
-
-        onStarted: {
-            write(root.pendingEntry + "\n")
-            stdinEnabled = false
-        }
-
-        onExited: {
-            root.refresh()
-        }
+        onExited: Qt.quit()
     }
 
-    // Delete entry
     Process {
         id: deleteProcess
-
-        property string entry: ""
-
-        command: ["cliphist", "delete"]
-        stdinEnabled: true
-
-        onStarted: {
-            write(entry + "\n")
-            stdinEnabled = false
-        }
-
-        onExited: {
-            root.refresh()
-        }
-    }
-
-    // Clear history
-    Process {
-        id: wipeProcess
-
-        command: ["cliphist", "wipe"]
-
         onExited: root.refresh()
     }
 
-   
+    Process {
+        id: wipeProcess
+        command: ["cliphist", "wipe"]
+        onExited: root.refresh()
+    }
 
-    // Main window
-    Rectangle {
-        id: window
+    // Click outside closes the clipboard overlay
+    MouseArea {
+        anchors.fill: parent
+        onClicked: Qt.quit()
+    }
 
-        anchors.centerIn: parent
+    // Main card anchored to bottom (matches launcher template)
+    FocusScope {
+        id: cardScope
+        focus: true
 
-        width: 520
-        height: 620
+        width: Math.min(1200, root.width - 32)
+        height: Math.min(
+            root.maxCardHeight,
+            Math.max(
+                root.minCardHeight,
+                root.cardPadding * 2
+                    + root.searchHeight
+                    + root.layoutSpacing
+                    + root.desiredListHeight
+            )
+        )
 
-        radius: 16
-        color: Colors.md3.surface_container
-
-        MouseArea {
-            anchors.fill: parent
-            onClicked: mouse.accepted = true
+        anchors {
+            bottom: parent.bottom
+            horizontalCenter: parent.horizontalCenter
         }
 
-        ColumnLayout {
+        onActiveFocusChanged: {
+            if (activeFocus) {
+                root.hadFocus = true
+            } else if (root.hadFocus) {
+                Qt.quit()
+            }
+        }
+
+        Behavior on height {
+            NumberAnimation {
+                duration: 200
+                easing.type: Easing.OutCubic
+            }
+        }
+
+        Rectangle {
+            id: card
             anchors.fill: parent
-            anchors.margins: 20
-            spacing: 16
 
-            // Header
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 12
+            radius: 28
+            bottomLeftRadius: 0
+            bottomRightRadius: 0
 
-                Label {
-                    text: "Clipboard"
-                    color: Colors.md3.primary
-                    font.pixelSize: 24
-                    font.weight: Font.Bold
+            color: Colors.md3.surface_container
 
-                    Layout.fillWidth: true
-                }
-
-                Button {
-                    text: "×"
-                    onClicked: Qt.quit()
-                    background: Rectangle {
-                        color: Colors.md3.secondary_container
-                        anchors.centerIn: parent
-                        radius: 16
-                        width: 32
-                        height: 32
-                        HoverHandler {
-                            id: closebuttonhover
-                        }
-                    }
-                    contentItem: Label {
-                        text: parent.text
-                        color: Colors.md3.on_surface
-                        font.pixelSize: 24
-                        anchors.centerIn: parent
-                        horizontalAlignment: Text.AlignHCenter
-                    }
-                }
+            MouseArea {
+                anchors.fill: parent
+                onClicked: mouse.accepted = true
             }
 
-            // Clipboard entries
-            ListView {
-                id: history
+            ColumnLayout {
+                anchors {
+                    fill: parent
+                    margins: root.cardPadding
+                }
 
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+                spacing: root.layoutSpacing
 
-                clip: true
-                spacing: 8
+                ClippingRectangle {
+                    id: listClip
 
-                model: root.entries.filter(entry =>
-                    entry.preview.toLowerCase().includes(
-                        root.searchText.toLowerCase()
-                    )
-                )
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: root.delegateHeight
 
-                ScrollBar.vertical: ScrollBar {}
-
-                delegate: Rectangle {
-                    id: item
-
-                    required property var modelData
-
-                    width: history.width
-                    height: 76
-
+                    color: "transparent"
                     radius: 16
-                    color: Colors.md3.surface_container_high
 
-                    RowLayout {
-                        anchors.fill: parent
-                        anchors.margins: 12
-                        spacing: 12
+                    Text {
+                        anchors.centerIn: parent
+                        visible: results.count === 0
+                        text: root.query.trim() !== ""
+                            ? "No matching clipboard items"
+                            : "Clipboard is empty"
 
-                        Rectangle {
-                            Layout.preferredWidth: 42
-                            Layout.preferredHeight: 42
-
-                            radius: 12
-                            color: Colors.md3.secondaryContainer
-
-                            Label {
-                                anchors.centerIn: parent
-
-                                text: item.modelData.isImage ? "▧" : "T"
-                                color: Colors.md3.on_surface_variant
-                                font.pixelSize: 20
-                            }
-                        }
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 4
-
-                            Label {
-                                Layout.fillWidth: true
-
-                                text: item.modelData.preview
-                                color: Colors.md3.on_surface_variant
-
-                                font.pixelSize: 13
-                                elide: Text.ElideRight
-                                maximumLineCount: 2
-                                wrapMode: Text.WrapAnywhere
-                            }
-
-                        }
-
-                        ToolButton {
-                            text: "×"
-
-                            onClicked: root.deleteEntry(
-                                item.modelData.id
-                            )
-
-                            contentItem: Label {
-                                text: parent.text
-                                color: Colors.md3.onSurfaceVariant
-                                font.pixelSize: 20
-                                horizontalAlignment: Text.AlignHCenter
-                            }
-                        }
+                        color: Colors.md3.on_surface_variant
+                        font.pixelSize: 14
+                        font.weight: Font.Medium
                     }
 
-                    MouseArea {
-                        anchors.fill: parent
-                        z: -1
+                    ListView {
+                        id: results
 
-                        onClicked: {
-                            root.copyEntry(item.modelData.id)
-                            Qt.quit()
+                        anchors.fill: parent
+                        visible: count > 0
+                        clip: true
+                        spacing: root.delegateSpacing
+
+                        model: root.filteredItems
+                        currentIndex: root.filteredItems.length > 0 ? 0 : -1
+
+                        boundsBehavior: Flickable.StopAtBounds
+                        maximumFlickVelocity: 2000
+                        flickDeceleration: 1200
+
+                        delegate: Rectangle {
+                            id: itemDelegate
+
+                            required property var modelData
+                            required property int index
+
+                            width: results.width
+                            height: root.delegateHeight
+
+                            radius: ListView.isCurrentItem ? 32 : 8
+
+                            color: ListView.isCurrentItem
+                                ? Colors.md3.secondary_container
+                                : Colors.md3.surface_container_highest
+
+                            topLeftRadius: index === 0 ? 32 :
+                                ListView.isCurrentItem ? 32 : 8
+
+                            topRightRadius: index === 0 ? 32 :
+                                ListView.isCurrentItem ? 32 : 8
+
+                            bottomLeftRadius:
+                                index === ListView.view.count - 1 ? 32 :
+                                ListView.isCurrentItem ? 32 : 8
+
+                            bottomRightRadius:
+                                index === ListView.view.count - 1 ? 32 :
+                                ListView.isCurrentItem ? 32 : 8
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 14
+                                anchors.rightMargin: 14
+                                spacing: 14
+
+                                Item {
+                                    Layout.preferredWidth: 32
+                                    Layout.preferredHeight: 32
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: itemDelegate.modelData.isImage ? "󰋩" : "󰈚"
+                                        color: ListView.isCurrentItem
+                                            ? Colors.md3.on_secondary_container
+                                            : Colors.md3.primary
+                                        font.bold: true
+                                        font.pixelSize: 22
+                                    }
+                                }
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 10
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: itemDelegate.modelData.text.replace(/\n/g, " ")
+                                        color: ListView.isCurrentItem
+                                            ? Colors.md3.on_secondary_container
+                                            : Colors.md3.on_surface
+                                        font.pixelSize: 15
+                                        elide: Text.ElideRight
+                                    }
+
+                                    Text {
+                                        text: "#" + itemDelegate.modelData.id
+                                        color: ListView.isCurrentItem
+                                            ? Colors.md3.on_secondary_container
+                                            : Colors.md3.on_surface_variant
+                                        font.pixelSize: 13
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: 30
+                                    height: 30
+                                    radius: 15
+                                    color: delHover.hovered
+                                        ? Colors.md3.error_container
+                                        : "transparent"
+
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "󰆴"
+                                        font.pixelSize: 16
+                                        color: delHover.hovered
+                                            ? Colors.md3.on_error_container
+                                            : Colors.md3.on_surface_variant
+                                    }
+
+                                    HoverHandler {
+                                        id: delHover
+                                    }
+
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: mouse => {
+                                            mouse.accepted = true
+                                            root.deleteItem(itemDelegate.modelData.id)
+                                            search.forceActiveFocus()
+                                        }
+                                    }
+                                }
+                            }
+
+                            HoverHandler {
+                                onHoveredChanged: {
+                                    if (hovered)
+                                        results.currentIndex = itemDelegate.index
+                                }
+                            }
+
+                            MouseArea {
+                                anchors.fill: parent
+                                onClicked: {
+                                    results.currentIndex = itemDelegate.index
+                                    root.copyItem(itemDelegate.modelData.id)
+                                }
+                            }
                         }
                     }
                 }
 
-                Label {
-                    anchors.centerIn: parent
-                    visible: history.count === 0
+                TextField {
+                    id: search
 
-                    text: root.searchText.length > 0
-                        ? "No matching entries"
-                        : "Your clipboard is empty"
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: root.searchHeight
 
-                    color: Colors.md3.onSurfaceVariant
-                    font.pixelSize: 14
+                    placeholderText: "Search clipboard history..."
+                    placeholderTextColor: Colors.md3.on_surface_variant
+
+                    color: Colors.md3.on_surface
+                    font.pixelSize: 16
+
+                    leftPadding: 16
+                    rightPadding: 16
+
+                    selectByMouse: true
+                    verticalAlignment: TextInput.AlignVCenter
+
+                    cursorDelegate: Rectangle {
+                        width: 2
+                        radius: 1
+                        color: Colors.md3.primary
+                    }
+
+                    background: Rectangle {
+                        radius: 12
+
+                        color: search.activeFocus
+                            ? Colors.md3.surface_container_highest
+                            : Colors.md3.surface_container_high
+
+                        border.width: search.activeFocus ? 2 : 1
+
+                        border.color: search.activeFocus
+                            ? Colors.md3.primary
+                            : Colors.md3.outline_variant
+                    }
+
+                    onTextChanged: {
+                        root.query = text
+                        results.currentIndex =
+                            root.filteredItems.length > 0 ? 0 : -1
+                    }
+
+                    Keys.onEscapePressed: event => {
+                        Qt.quit()
+                        event.accepted = true
+                    }
+
+                    Keys.onDownPressed: event => {
+                        if (results.count > 0)
+                            results.currentIndex =
+                                (results.currentIndex + 1) % results.count
+                        event.accepted = true
+                    }
+
+                    Keys.onUpPressed: event => {
+                        if (results.count > 0)
+                            results.currentIndex =
+                                (results.currentIndex - 1 + results.count)
+                                % results.count
+                        event.accepted = true
+                    }
+
+                    Keys.onReturnPressed: event => {
+                        if (results.currentIndex >= 0 && results.currentIndex < root.filteredItems.length)
+                            root.copyItem(root.filteredItems[results.currentIndex].id)
+                        event.accepted = true
+                    }
+
+                    Keys.onEnterPressed: event => {
+                        if (results.currentIndex >= 0 && results.currentIndex < root.filteredItems.length)
+                            root.copyItem(root.filteredItems[results.currentIndex].id)
+                        event.accepted = true
+                    }
                 }
             }
         }
     }
-}
-
+}                 

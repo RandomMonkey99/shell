@@ -743,24 +743,7 @@ PanelWindow {
                                             color: Colors.md3.primary
                                             height: 33
                                             width: 33
-                                            radius: 90
-                                            Shape {
-                                                anchors.centerIn: parent
-                                                anchors.fill: parent
-                                                ShapePath {
-                                                    strokeWidth: 6
-                                                    strokeColor: Colors.md3.on_primary
-                                                    startX: 16; startY: 23
-                                                    PathLine {
-                                                        x: 10
-                                                        y: 17
-                                                    }
-                                                    PathLine {
-                                                        x: 20
-                                                        y: 
-                                                    }
-                                                }
-                                            }
+                                            radius: 90 
                                         } 
                                     }
                                 }

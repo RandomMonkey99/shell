@@ -9,33 +9,61 @@ import Quickshell.Wayland
 Rectangle {
     id: root
     
-    NumberAnimation {
-        id: fadeInAnimation
-        target: root
-        properties: "opacity"
-        from: 0
-        to: 1
-        duration: 1850
-    }
-
     Component.onCompleted: {
-        fadeInAnimation.start()
     }    
 
+    ParallelAnimation {
+    id: unlockAnimation
+
+    NumberAnimation {
+        target: root
+        property: "opacity"
+        to: 0
+        duration: 650
+        easing.type: Easing.InOutCubic
+    }
+
+    NumberAnimation {
+        target: clock
+        property: "scale"
+        to: 0.85
+        duration: 650
+        easing.type: Easing.InBack
+    }
+
+    NumberAnimation {
+        target: passwordBox
+        property: "scale"
+        to: 0.7
+        duration: 500
+        easing.type: Easing.InBack
+    }
+
+    onFinished: {
+        root.context.unlocked()
+    }
+}
+    
     required property LockContext context
     readonly property ColorGroup colors: Window.active ? palette.active : palette.inactive
     property bool passwordWrong: false
+    property bool unlockInProgress: false
 
-    color: Qt.rgba(0.1, 0.1, 0.1, 0.75)
-    opacity: 0
+    color: Colors.md3.surface_container
+    opacity: 1
     // qmllint disable unqualified 
     Connections {
-        function onCompleted(result) {
-            root.passwordWrong = result === PamResult.Failed;
-        }
+    target: pam
 
-        target: pam
+    function onCompleted(result) {
+        if (result === PamResult.Failed) {
+            root.passwordWrong = true;
+        } else if (result === PamResult.Success) {
+            root.unlockInProgress = true
+            unlockAnimation.start()
+        }
     }
+}
 
     Button {
         text: ""
@@ -47,15 +75,28 @@ Rectangle {
         }
 
     }
-
+    MaterialShape {
+        id: backgroundShape
+        anchors.centerIn: parent
+        width: 600
+        height: 600
+        color: Colors.md3.secondary_container
+        shape: MaterialShape.Cookie7Sided
+        RotationAnimation on rotation {
+            loops: Animation.Infinite
+            from: 0
+            to: 360
+            duration: 7000   
+        }
+    }
     Column {
         id: clock
 
         property var date: new Date()
-
-        anchors.centerIn: parent
-        spacing: passwordBox.visible ? -30 : -100
-
+        visible: true
+        anchors.centerIn: backgroundShape
+        spacing: root.unlockInProgress ? 400 : passwordBox.visible ? -30 : -100
+        
         Text {
             text: clock.date.getHours().toString().padStart(2, "0")
             font.pointSize: 130
@@ -102,7 +143,6 @@ Rectangle {
 
     TextField {
         id: passwordBox
-
         // Update the text in the context when the text in the box changes.
         readonly property var roundedShapes: [MaterialShape.Square, MaterialShape.Arch, MaterialShape.SemiCircle, MaterialShape.Oval, MaterialShape.Triangle, MaterialShape.Gem, MaterialShape.Sunny]
 
@@ -112,7 +152,7 @@ Rectangle {
 
         implicitWidth: 400
         padding: 10
-        anchors.centerIn: parent
+        anchors.centerIn: backgroundShape
         focus: true
         enabled: !root.context.unlockInProgress
         echoMode: TextInput.Password
@@ -246,4 +286,3 @@ Rectangle {
         }
     }
 }
-
