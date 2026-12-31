@@ -49,6 +49,14 @@ ShellRoot {
                     }
                 }
             }
+            Text {
+        font.family: "Material Symbols Rounded"
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+        font.pixelSize: 16
+        text: "terminal_2"
+        color: Colors.md3.primary
+    }
                 Grid {
                     spacing: 10
                     anchors.horizontalCenter: parent.horizontalCenter

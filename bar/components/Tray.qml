@@ -19,6 +19,7 @@ Row {
   property color surfaceColor: Colors.md3.surface_container ? Colors.md3.surface_container : "#1e1e2e"
   property color hoverColor: "#313244"
   property color textColor: Colors.md3.primary
+  readonly property int traycount: SystemTray.items.lenght
 
   Repeater {
     model: SystemTray.items
@@ -93,7 +94,7 @@ Row {
         anchor.gravity: Edges.Bottom
         anchor.margins.top: root.popupTopMargin
 
-        implicitWidth: Math.max(180, menuCol.implicitWidth + (root.cornerRadius + 8) * 2)
+        implicitWidth: Math.max(300, menuCol.implicitWidth + (root.cornerRadius + 8) * 2)
         implicitHeight: menuCol.implicitHeight + 20
         color: "transparent"
 

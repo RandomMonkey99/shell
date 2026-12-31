@@ -1,41 +1,60 @@
-import Quickshell
-import "Settings.qml"
-import Quickshell.Wayland
 import QtQuick
 import QtQuick.Shapes
+import Quickshell
+import Quickshell.Wayland
+import "Settings.qml"
 
 // qmllint disable uncreatable-type
 Scope {
+    // --------------------------------------------------
+    // Layer configuration
+    // --------------------------------------------------
+    // --------------------------------------------------
+    // Left edge
+    // --------------------------------------------------
+    // --------------------------------------------------
+    // Bottom edge
+    // --------------------------------------------------
+    // --------------------------------------------------
+    // Right edge
+    // --------------------------------------------------
+    // --------------------------------------------------
+    // Top-left corner
+    // --------------------------------------------------
+    // --------------------------------------------------
+    // Top-right corner
+    // --------------------------------------------------
+    // --------------------------------------------------
+    // Bottom-left corner
+    // --------------------------------------------------
+    // --------------------------------------------------
+    // Bottom-right corner
+    // --------------------------------------------------
+
     id: border
 
     property real borderWidth: 10
     property real cornerRadius: 25
     property color borderColor: Colors.md3.surface_container
 
-    // --------------------------------------------------
-    // Layer configuration
-    // --------------------------------------------------
-
     Connections {
-        target: Quickshell
-
         function onReloadCompleted() {
-            Quickshell.inhibitReloadPopup()
+            Quickshell.inhibitReloadPopup();
         }
 
         function onReloadFailed(error) {
-            Quickshell.inhibitReloadPopup()
+            Quickshell.inhibitReloadPopup();
         }
+
+        target: Quickshell
     }
-
-    
-
-    // --------------------------------------------------
-    // Left edge
-    // --------------------------------------------------
 
     PanelWindow {
         id: left
+
+        WlrLayershell.layer: WlrLayer.Overlay
+        implicitWidth: border.borderWidth
+        color: border.borderColor
 
         anchors {
             top: true
@@ -43,18 +62,14 @@ Scope {
             bottom: true
         }
 
-        WlrLayershell.layer: WlrLayer.Overlay
-
-        implicitWidth: border.borderWidth
-        color: border.borderColor
     }
-
-    // --------------------------------------------------
-    // Bottom edge
-    // --------------------------------------------------
 
     PanelWindow {
         id: bottom
+
+        WlrLayershell.layer: WlrLayer.Overlay
+        implicitHeight: border.borderWidth
+        color: border.borderColor
 
         anchors {
             bottom: true
@@ -62,31 +77,30 @@ Scope {
             right: true
         }
 
-        WlrLayershell.layer: WlrLayer.Overlay
-
-        implicitHeight: border.borderWidth
-        color: border.borderColor
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 1200
             height: parent.height
             color: "transparent"
+
             HoverHandler {
                 onHoveredChanged: {
-                    if (hovered) {
-                        Quickshell.execDetached(["qs", "-c", "launcher", "ipc", "call", "launcher", "open"])
-                    }
+                    if (hovered)
+                        Quickshell.execDetached(["qs", "-c", "launcher", "ipc", "call", "launcher", "open"]);
+
                 }
             }
-        }
-    }
 
-    // --------------------------------------------------
-    // Right edge
-    // --------------------------------------------------
+        }
+
+    }
 
     PanelWindow {
         id: right
+
+        WlrLayershell.layer: WlrLayer.Overlay
+        implicitWidth: border.borderWidth
+        color: border.borderColor
 
         anchors {
             top: true
@@ -94,47 +108,35 @@ Scope {
             bottom: true
         }
 
-        WlrLayershell.layer: WlrLayer.Overlay
-
-        implicitWidth: border.borderWidth
-        color: border.borderColor
     }
-
-    // --------------------------------------------------
-    // Top-left corner
-    // --------------------------------------------------
 
     PanelWindow {
         id: topLeftCorner
+
+        WlrLayershell.layer: WlrLayer.Overlay
+        implicitWidth: border.cornerRadius
+        implicitHeight: border.cornerRadius
+        color: "transparent"
 
         anchors {
             top: true
             left: true
         }
 
-        WlrLayershell.layer: WlrLayer.Overlay
-
-        implicitWidth: border.cornerRadius
-        implicitHeight: border.cornerRadius
-
-        color: "transparent"
-        
         Shape {
             anchors.fill: parent
 
             ShapePath {
                 strokeWidth: 0
-                fillColor:  Colors.md3.surface_container
+                fillColor: Colors.md3.surface_container
                 startX: 0
                 startY: border.cornerRadius
 
                 PathArc {
                     x: border.cornerRadius
                     y: 0
-
                     radiusX: border.cornerRadius
                     radiusY: border.cornerRadius
-
                     direction: PathArc.Clockwise
                 }
 
@@ -147,47 +149,40 @@ Scope {
                     x: 0
                     y: border.cornerRadius
                 }
-            }
-        }
-    }
 
-    // --------------------------------------------------
-    // Top-right corner
-    // --------------------------------------------------
+            }
+
+        }
+
+    }
 
     PanelWindow {
         id: topRightCorner
+
+        WlrLayershell.layer: WlrLayer.Overlay
+        implicitWidth: border.cornerRadius
+        implicitHeight: border.cornerRadius
+        color: "transparent"
 
         anchors {
             top: true
             right: true
         }
 
-        WlrLayershell.layer: WlrLayer.Overlay
-
-        implicitWidth: border.cornerRadius
-        implicitHeight: border.cornerRadius
-
-        color: "transparent"
-
         Shape {
             anchors.fill: parent
-
 
             ShapePath {
                 strokeWidth: 0
                 fillColor: Colors.md3.surface_container
-
                 startX: 0
                 startY: 0
 
                 PathArc {
                     x: border.cornerRadius
                     y: border.cornerRadius
-
                     radiusX: border.cornerRadius
                     radiusY: border.cornerRadius
-
                     direction: PathArc.Clockwise
                 }
 
@@ -200,32 +195,28 @@ Scope {
                     x: 0
                     y: 0
                 }
-            }
-        }
-    }
 
-    // --------------------------------------------------
-    // Bottom-left corner
-    // --------------------------------------------------
+            }
+
+        }
+
+    }
 
     PanelWindow {
         id: bottomLeftCorner
+
+        WlrLayershell.layer: WlrLayer.Overlay
+        implicitWidth: border.cornerRadius
+        implicitHeight: border.cornerRadius
+        color: "transparent"
 
         anchors {
             bottom: true
             left: true
         }
 
-        WlrLayershell.layer: WlrLayer.Overlay
-
-        implicitWidth: border.cornerRadius
-        implicitHeight: border.cornerRadius
-
-        color: "transparent"
-
         Shape {
             anchors.fill: parent
-
 
             ShapePath {
                 strokeWidth: 0
@@ -236,10 +227,8 @@ Scope {
                 PathArc {
                     x: 0
                     y: 0
-
                     radiusX: border.cornerRadius
                     radiusY: border.cornerRadius
-
                     direction: PathArc.Clockwise
                 }
 
@@ -252,37 +241,32 @@ Scope {
                     x: border.cornerRadius
                     y: border.cornerRadius
                 }
-            }
-        }
-    }
 
-    // --------------------------------------------------
-    // Bottom-right corner
-    // --------------------------------------------------
+            }
+
+        }
+
+    }
 
     PanelWindow {
         id: bottomRightCorner
+
+        WlrLayershell.layer: WlrLayer.Overlay
+        implicitWidth: border.cornerRadius
+        implicitHeight: border.cornerRadius
+        color: "transparent"
 
         anchors {
             bottom: true
             right: true
         }
 
-        WlrLayershell.layer: WlrLayer.Overlay
-
-        implicitWidth: border.cornerRadius
-        implicitHeight: border.cornerRadius
-
-        color: "transparent"
-
         Shape {
             anchors.fill: parent
-
 
             ShapePath {
                 strokeWidth: 0
                 fillColor: Colors.md3.surface_container
-
                 startX: 0
                 startY: border.cornerRadius
 
@@ -299,13 +283,15 @@ Scope {
                 PathArc {
                     x: 0
                     y: border.cornerRadius
-
                     radiusX: border.cornerRadius
                     radiusY: border.cornerRadius
-
                     direction: PathArc.Clockwise
                 }
+
             }
+
         }
+
     }
+
 }

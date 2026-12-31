@@ -2,6 +2,7 @@ import Quickshell
 import QtQuick
 
 Column {
+  id: weatherRoot
   spacing: 2
 
   property string apiKey: "176c379fa6b98e53f2dcdfd4ee24593b"
@@ -16,7 +17,7 @@ Column {
 
     var xhr = new XMLHttpRequest()
     var url = "https://api.openweathermap.org/data/2.5/weather?q=" +
-              city + "&appid=" + apiKey + "&units=metric"
+              encodeURIComponent(city) + "&appid=" + apiKey + "&units=metric"
     xhr.open("GET", url)
     xhr.onreadystatechange = function() {
       if (xhr.readyState === XMLHttpRequest.DONE) {
@@ -30,23 +31,26 @@ Column {
     xhr.send()
   }
 
-  function isBeforeSunrise() {
-    if (!weatherData || !weatherData.sys || !weatherData.sys.sunrise) return false
+  function isNightTime() {
+    if (!weatherData || !weatherData.sys) return false
     var nowSec = Math.floor(Date.now() / 1000)
-    return nowSec < weatherData.sys.sunrise
+    if (weatherData.sys.sunrise && nowSec < weatherData.sys.sunrise) return true
+    if (weatherData.sys.sunset && nowSec > weatherData.sys.sunset) return true
+    return false
   }
 
   function weatherIcon(code) {
-    var beforeSunrise = isBeforeSunrise()
+    if (!code) return "cloud_off"
+    var night = isNightTime()
 
-    if (code >= 200 && code < 300) return ""
-    if (code >= 300 && code < 400) return beforeSunrise ? "" : ""
-    if (code >= 500 && code < 600) return ""
-    if (code >= 600 && code < 700) return ""
-    if (code >= 700 && code < 800) return ""
-    if (code === 800) return beforeSunrise ? "" : ""
-    if (code > 800 && code < 900) return beforeSunrise ? "☁" : "☁"
-    return "❓"
+    if (code >= 200 && code < 300) return "thunderstorm"
+    if (code >= 300 && code < 400) return night ? "nights_stay" : "rainy"
+    if (code >= 500 && code < 600) return "rainy"
+    if (code >= 600 && code < 700) return "weather_snowy"
+    if (code >= 700 && code < 800) return "foggy"
+    if (code === 800) return night ? "clear_night" : "clear_day"
+    if (code > 800 && code < 900) return night ? "partly_cloudy_night" : "partly_cloudy_day"
+    return "help"
   }
 
   Timer {
@@ -59,18 +63,25 @@ Column {
 
   Row {
     spacing: 6
-    Text {
-        text: weatherIcon(weatherData.weather ? weatherData.weather[0].id : 0)
-        font.pixelSize: 16
-        font.weight: Font.Bold
-        color: Colors.md3.primary
+
+    Icon {
+      anchors.verticalCenter: parent.verticalCenter
+      name: weatherRoot.weatherIcon(
+        (weatherRoot.weatherData.weather && weatherRoot.weatherData.weather.length > 0)
+          ? weatherRoot.weatherData.weather[0].id
+          : 0
+      )
+      size: 18
+      filled: true
+      color: Colors.md3.primary
     }
+
     Text {
-        text: weatherData.main ? Math.round(weatherData.main.temp) + "°C" : "--"
-        font.pixelSize: 16
-        font.weight: Font.Bold
-        color: Colors.md3.primary
-        anchors.verticalCenter: parent.verticalCenter
+      anchors.verticalCenter: parent.verticalCenter
+      text: weatherRoot.weatherData.main ? Math.round(weatherRoot.weatherData.main.temp) + "°C" : "--"
+      font.pixelSize: 16
+      font.weight: Font.Bold
+      color: Colors.md3.primary
     }
   }
 }

@@ -8,7 +8,7 @@ FloatingWindow {
     visible: true
     width: 280
     // Adjust height dynamically or let it shrink when keypad is hidden
-    height: keypadVisible ? 380 : 130 
+    height: keypadVisible ? 380 : 130
     color: Colors.md3.surface_container
     title: "Quickshell Calculator"
 
@@ -16,7 +16,8 @@ FloatingWindow {
     property bool keypadVisible: true
 
     // Ensure the window can receive keyboard focus
-    onVisibleChanged: if (visible) keyboardFocus.forceActiveFocus()
+    onVisibleChanged: if (visible)
+        keyboardFocus.forceActiveFocus()
 
     function handleButton(text) {
         if (text === "C") {
@@ -50,11 +51,11 @@ FloatingWindow {
             onClicked: keyboardFocus.forceActiveFocus()
         }
 
-        Keys.onPressed: function(event) {
+        Keys.onPressed: function (event) {
             // Hide buttons as soon as any typing begins
             keypadVisible = false;
 
-            if (event.text >= "0" && event.text <= "9" || event.text === "." ) {
+            if (event.text >= "0" && event.text <= "9" || event.text === ".") {
                 root.handleButton(event.text);
                 event.accepted = true;
             } else if (event.text === "+" || event.text === "-" || event.text === "*") {
@@ -76,7 +77,7 @@ FloatingWindow {
             } else if (event.key === Qt.Key_Escape || event.text.toLowerCase() === "c") {
                 root.handleButton("C");
                 // Optional: bring back the buttons when clearing via ESC/C
-                keypadVisible = true; 
+                keypadVisible = true;
                 event.accepted = true;
             }
         }
@@ -129,9 +130,18 @@ FloatingWindow {
             visible: root.keypadVisible
 
             // Row 1
-            CalculatorButton { text: "7"; onButtonClicked: root.handleButton(text) }
-            CalculatorButton { text: "8"; onButtonClicked: root.handleButton(text) }
-            CalculatorButton { text: "9"; onButtonClicked: root.handleButton(text) }
+            CalculatorButton {
+                text: "7"
+                onButtonClicked: root.handleButton(text)
+            }
+            CalculatorButton {
+                text: "8"
+                onButtonClicked: root.handleButton(text)
+            }
+            CalculatorButton {
+                text: "9"
+                onButtonClicked: root.handleButton(text)
+            }
             CalculatorButton {
                 text: "÷"
                 bgColor: Colors.md3.secondary_container
@@ -140,9 +150,18 @@ FloatingWindow {
             }
 
             // Row 2
-            CalculatorButton { text: "4"; onButtonClicked: root.handleButton(text) }
-            CalculatorButton { text: "5"; onButtonClicked: root.handleButton(text) }
-            CalculatorButton { text: "6"; onButtonClicked: root.handleButton(text) }
+            CalculatorButton {
+                text: "4"
+                onButtonClicked: root.handleButton(text)
+            }
+            CalculatorButton {
+                text: "5"
+                onButtonClicked: root.handleButton(text)
+            }
+            CalculatorButton {
+                text: "6"
+                onButtonClicked: root.handleButton(text)
+            }
             CalculatorButton {
                 text: "×"
                 bgColor: Colors.md3.secondary_container
@@ -151,9 +170,18 @@ FloatingWindow {
             }
 
             // Row 3
-            CalculatorButton { text: "1"; onButtonClicked: root.handleButton(text) }
-            CalculatorButton { text: "2"; onButtonClicked: root.handleButton(text) }
-            CalculatorButton { text: "3"; onButtonClicked: root.handleButton(text) }
+            CalculatorButton {
+                text: "1"
+                onButtonClicked: root.handleButton(text)
+            }
+            CalculatorButton {
+                text: "2"
+                onButtonClicked: root.handleButton(text)
+            }
+            CalculatorButton {
+                text: "3"
+                onButtonClicked: root.handleButton(text)
+            }
             CalculatorButton {
                 text: "-"
                 bgColor: Colors.md3.secondary_container
@@ -166,9 +194,15 @@ FloatingWindow {
                 text: "C"
                 bgColor: Colors.md3.error_container
                 fgColor: Colors.md3.on_error_container
-                onButtonClicked: { root.handleButton(text); root.keypadVisible = true; }
+                onButtonClicked: {
+                    root.handleButton(text);
+                    root.keypadVisible = true;
+                }
             }
-            CalculatorButton { text: "0"; onButtonClicked: root.handleButton(text) }
+            CalculatorButton {
+                text: "0"
+                onButtonClicked: root.handleButton(text)
+            }
             CalculatorButton {
                 text: "="
                 bgColor: Colors.md3.primary
@@ -189,7 +223,7 @@ FloatingWindow {
         property string text: ""
         property color bgColor: Colors.md3.surface_container_high
         property color fgColor: Colors.md3.on_surface
-        
+
         signal buttonClicked(string text)
 
         Layout.fillWidth: true

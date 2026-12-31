@@ -17,18 +17,17 @@ import Quickshell.Networking
 import Qt5Compat.GraphicalEffects
 import QtQuick.Shapes
 import QtQuick.Controls
-
+import Quickshell.Services.Pipewire
 ShellRoot {
     id: root
-
     property var wifiDevice: {
         if (!Networking.devices || !Networking.devices.values)
-            return null
+            return null;
         for (const device of Networking.devices.values) {
             if (device.type === DeviceType.Wifi)
-                return device
+                return device;
         }
-        return null
+        return null;
     }
 
     property bool wifiButtonHovered: false
@@ -36,14 +35,14 @@ ShellRoot {
 
     property string wifiname: {
         if (!wifiDevice)
-            return "No Wi-Fi 󰤭"
+            return "No Wi-Fi 󰤭";
         if (!wifiDevice.networks || !wifiDevice.networks.values)
-            return ""
+            return "";
         for (const network of wifiDevice.networks.values) {
             if (network.connected)
-                return network.name
+                return network.name;
         }
-        return ""
+        return "";
     }
 
     property string volumeText: "--%"
@@ -60,13 +59,12 @@ ShellRoot {
 
     onMediaPlayerChanged: {
         if (!mediaPlayer) {
-            playerPopupCloseTimer.stop()
+            playerPopupCloseTimer.stop();
         }
     }
-
     function syncWifiPopupState() {
         if (root.wifiButtonHovered || root.wifiPopupHovered || wifiPopup.visible) {
-            wifiCloseTimer.stop()
+            wifiCloseTimer.stop();
         }
     }
 
@@ -76,7 +74,7 @@ ShellRoot {
         repeat: false
         onTriggered: {
             if (!root.wifiButtonHovered && !root.wifiPopupHovered) {
-                wifiPopup.visible = false
+                wifiPopup.visible = false;
             }
         }
     }
@@ -87,7 +85,7 @@ ShellRoot {
         repeat: false
         onTriggered: {
             if (!root.mediaPlayer)
-                playerPopup.visible = false
+                playerPopup.visible = false;
         }
     }
 
@@ -96,8 +94,10 @@ ShellRoot {
         running: true
         repeat: true
         onTriggered: {
-            if (!audioProc.running) audioProc.running = true
-            if (!batteryProc.running) batteryProc.running = true
+            if (!audioProc.running)
+                audioProc.running = true;
+            if (!batteryProc.running)
+                batteryProc.running = true;
         }
     }
 
@@ -114,11 +114,11 @@ ShellRoot {
         stdout: SplitParser {
             onRead: data => {
                 if (data) {
-                    let parts = data.trim().split(/\s+/)
+                    let parts = data.trim().split(/\s+/);
                     if (parts.length >= 2) {
-                        let vol = Math.round(parseFloat(parts[1]) * 100)
-                        let isMuted = data.includes("[MUTED]")
-                        root.volumeText = isMuted || vol === 0 ? "muted" : "volume"
+                        let vol = Math.round(parseFloat(parts[1]) * 100);
+                        let isMuted = data.includes("[MUTED]");
+                        root.volumeText = isMuted || vol === 0 ? "muted" : "volume";
                     }
                 }
             }
@@ -132,11 +132,11 @@ ShellRoot {
         stdout: SplitParser {
             onRead: data => {
                 if (data && data.trim() !== "") {
-                    root.batteryText = data.trim()
-                    root.batteryLevel = Math.max(0, Math.min(100, parseInt(data.trim(), 10) || 0))
+                    root.batteryText = data.trim();
+                    root.batteryLevel = Math.max(0, Math.min(100, parseInt(data.trim(), 10) || 0));
                 } else {
-                    root.batteryText = "N/A"
-                    root.batteryLevel = 0
+                    root.batteryText = "N/A";
+                    root.batteryLevel = 0;
                 }
             }
         }
@@ -160,22 +160,22 @@ ShellRoot {
             property bool playerPopupHovered: false
 
             function openPlayerPopup() {
-                playerCloseTimer.stop()
+                playerCloseTimer.stop();
                 if (root.mediaPlayer)
-                    playerPopup.visible = true
+                    playerPopup.visible = true;
             }
 
             function schedulePlayerPopupClose() {
-                playerCloseTimer.restart()
+                playerCloseTimer.restart();
             }
 
             Connections {
                 target: root
                 function onMediaPlayerChanged() {
                     if (!root.mediaPlayer) {
-                        bar.trackArtHovered = false
-                        bar.playerPopupHovered = false
-                        playerPopup.visible = false
+                        bar.trackArtHovered = false;
+                        bar.playerPopupHovered = false;
+                        playerPopup.visible = false;
                     }
                 }
             }
@@ -186,12 +186,20 @@ ShellRoot {
                 repeat: false
                 onTriggered: {
                     if (!root.mediaPlayer || (!bar.trackArtHovered && !bar.playerPopupHovered))
-                        playerPopup.visible = false
+                        playerPopup.visible = false;
                 }
             }
 
-            Behavior on margins.right { NumberAnimation { duration: 100 } }
-            Behavior on margins.left { NumberAnimation { duration: 100 } }
+            Behavior on margins.right {
+                NumberAnimation {
+                    duration: 100
+                }
+            }
+            Behavior on margins.left {
+                NumberAnimation {
+                    duration: 100
+                }
+            }
 
             implicitHeight: Settings.data?.bar?.height ?? 32
             color: "transparent"
@@ -217,7 +225,11 @@ ShellRoot {
                         color: Colors.md3.secondary_container
                         visible: Settings.data?.bar?.show_workspaces ?? true
 
-                        Behavior on width { NumberAnimation { duration: 100 } }
+                        Behavior on width {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
 
                         Row {
                             id: workspaceRow
@@ -235,46 +247,86 @@ ShellRoot {
                                     property int wsId: index + 1
                                     property bool isActive: (Hyprland.focusedWorkspace?.id ?? -1) === workspaceItem.wsId
                                     property var workspaceClients: {
-                                        if (!Hyprland.toplevels || !Hyprland.toplevels.values) return []
+                                        if (!Hyprland.toplevels || !Hyprland.toplevels.values)
+                                            return [];
                                         return Hyprland.toplevels.values.filter(toplevel => {
-                                            return toplevel.workspace && toplevel.workspace.id === workspaceItem.wsId
-                                        })
+                                            return toplevel.workspace && toplevel.workspace.id === workspaceItem.wsId;
+                                        });
                                     }
 
-                                    readonly property var roundedShapes: [
-                                        MaterialShape.Square,
-                                        MaterialShape.Arch,
-                                        MaterialShape.SemiCircle,
-                                        MaterialShape.Oval,
-                                        MaterialShape.Triangle,
-                                        MaterialShape.Gem,
-                                        MaterialShape.Sunny
-                                    ]
-
+                                    readonly property var roundedShapes: [MaterialShape.Square, MaterialShape.Arch, MaterialShape.SemiCircle, MaterialShape.Oval, MaterialShape.Triangle, MaterialShape.Gem, MaterialShape.Sunny]
+                            
+                                    // Returns { kind: "material" | "nerd", value: string }
+                                    // Uses Material Symbols Rounded when mapped, or falls back to Nerd Font
                                     function getAppIcon(className) {
-                                        if (!className) return ""
-                                        var lowerClass = className.toLowerCase()
+                                        if (!className)
+                                            return null;
+                                        var lowerClass = className.toLowerCase();
 
-                                        if (lowerClass.includes("nvim") || lowerClass.includes("cursor")) return ""
-                                        if (lowerClass.includes("firefox") || lowerClass.includes("zen")) return ""
-                                        if (lowerClass.includes("chromium") || lowerClass.includes("chrome")) return "󰊯"
-                                        if (lowerClass.includes("terminal") || lowerClass.includes("kitty") || lowerClass.includes("alacritty") || lowerClass.includes("foot") || lowerClass.includes("ghostty") || lowerClass.includes("wezterm")) return ""
-                                        if (lowerClass.includes("discord") || lowerClass.includes("vesktop")) return ""
-                                        if (lowerClass.includes("spotify")) return "󰓇"
-                                        if (lowerClass.includes("thunar") || lowerClass.includes("nautilus") || lowerClass.includes("dolphin")) return "󰉋"
-                                        if (lowerClass.includes("steam")) return "󰓓"
-                                        if (lowerClass.includes("assistant")) return "󰟍"
-                                        if (lowerClass.includes("lyrics")) return "󰝚"
+                                        if (lowerClass.includes("nvim") || lowerClass.includes("cursor"))
+                                            return {
+                                                kind: "material",
+                                                value: "code"
+                                            };
+                                        if (lowerClass.includes("firefox") || lowerClass.includes("zen"))
+                                            return {
+                                                kind: "material",
+                                                value: "language"
+                                            };
+                                        if (lowerClass.includes("chromium") || lowerClass.includes("chrome"))
+                                            return {
+                                                kind: "material",
+                                                value: "public"
+                                            };
+                                        if (lowerClass.includes("terminal") || lowerClass.includes("kitty") || lowerClass.includes("alacritty") || lowerClass.includes("foot") || lowerClass.includes("ghostty") || lowerClass.includes("wezterm")) {
+                                            // Use "terminal_2" when supported by your font; otherwise swap to { kind: "nerd", value: "" }
+                                            return {
+                                                kind: "nerd",
+                                                value: ""
+                                            };
+                                        }
+                                        if (lowerClass.includes("discord") || lowerClass.includes("vesktop"))
+                                            return {
+                                                kind: "material",
+                                                value: "forum"
+                                            };
+                                        if (lowerClass.includes("spotify"))
+                                            return {
+                                                kind: "material",
+                                                value: "music_note"
+                                            };
+                                        if (lowerClass.includes("thunar") || lowerClass.includes("nautilus") || lowerClass.includes("dolphin"))
+                                            return {
+                                                kind: "material",
+                                                value: "folder"
+                                            };
+                                        if (lowerClass.includes("steam"))
+                                            return {
+                                                kind: "material",
+                                                value: "sports_esports"
+                                            };
+                                        if (lowerClass.includes("assistant"))
+                                            return {
+                                                kind: "material",
+                                                value: "smart_toy"
+                                            };
+                                        if (lowerClass.includes("lyrics"))
+                                            return {
+                                                kind: "material",
+                                                value: "queue_music"
+                                            };
 
-                                        return ""
+                                        return {
+                                            kind: "nerd",
+                                            value: ""
+                                        };
                                     }
-
                                     Rectangle {
                                         id: workspacetext
                                         width: innerIconRow.width
                                         height: 20
                                         radius: 32
-                                        rotation: workspaceItem.isActive ? 0 : 180
+                                        rotation: workspaceItem.isActive ? 0 : 0
                                         color: "transparent"
                                         anchors.centerIn: parent
 
@@ -300,9 +352,7 @@ ShellRoot {
                                             }
 
                                             Repeater {
-                                                model: workspaceItem.isActive
-                                                    ? (workspaceItem.workspaceClients.length > 0 ? workspaceItem.workspaceClients : [null])
-                                                    : []
+                                                model: workspaceItem.isActive ? (workspaceItem.workspaceClients.length > 0 ? workspaceItem.workspaceClients : [null]) : []
 
                                                 delegate: Item {
                                                     width: 20
@@ -310,15 +360,17 @@ ShellRoot {
 
                                                     property var client: modelData
                                                     property string clientClass: client ? (client.lastIpcObject?.class ?? client.wayland?.appId ?? "") : ""
-                                                    property string iconText: client ? workspaceItem.getAppIcon(clientClass) : ""
+                                                    property var iconSpec: client ? workspaceItem.getAppIcon(clientClass) : null
+                                                    property bool isMaterial: iconSpec && iconSpec.kind === "material"
+                                                    property bool isNerd: iconSpec && iconSpec.kind === "nerd"
                                                     property string systemIconPath: client ? Quickshell.iconPath(clientClass, true) : ""
 
                                                     MouseArea {
                                                         anchors.fill: parent
                                                         onClicked: {
-                                                            var text = "'hl.dispatch(hl.dsp.focus({ workspace = \"%1\" }))'"
-                                                            root.workspaceProc.luaText = text.arg(workspaceItem.wsId)
-                                                            root.workspaceProc.running = true
+                                                            var text = "'hl.dispatch(hl.dsp.focus({ workspace = \"%1\" }))'";
+                                                            root.workspaceProc.luaText = text.arg(workspaceItem.wsId);
+                                                            root.workspaceProc.running = true;
                                                         }
                                                     }
 
@@ -327,26 +379,40 @@ ShellRoot {
                                                         height: 15
                                                         anchors.centerIn: parent
                                                         color: Colors.md3.primary
-                                                        visible: !client || (iconText === "" && systemIconPath === "")
+                                                        visible: !client || (!isMaterial && !isNerd && systemIconPath === "")
                                                         shape: workspaceItem.roundedShapes[index % workspaceItem.roundedShapes.length]
                                                         animationDuration: 500
                                                         animationEasing.type: Easing.OutBounce
                                                     }
 
-                                                    Text {
+                                                    // Material Symbols icon when available
+                                                    Icon {
                                                         anchors.centerIn: parent
-                                                        text: iconText
-                                                        font.family: "NotoSansM Nerd Font"
-                                                        font.pixelSize: (text === "" || text === "") ? 14 : 18
+                                                        name: isMaterial ? iconSpec.value : ""
+                                                        size: 18
+                                                        filled: workspaceItem.isActive
                                                         color: Colors.md3.primary
-                                                        visible: client && iconText !== ""
+                                                        visible: client && isMaterial
                                                     }
 
+                                                    // Nerd Font fallback when no Material icon is mapped
+                                                    Text {
+                                                        anchors.centerIn: parent
+                                                        text: isNerd ? iconSpec.value : ""
+                                                        font.family: "NotoSansM Nerd Font"
+                                                        font.pixelSize: 16
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        verticalAlignment: Text.AlignVCenter
+                                                        color: Colors.md3.primary
+                                                        visible: client && isNerd
+                                                    }
+
+                                                    // System icon fallback if iconSpec is null and system icon exists
                                                     Item {
                                                         anchors.centerIn: parent
                                                         width: 16
                                                         height: 16
-                                                        visible: client && iconText === "" && systemIconPath !== ""
+                                                        visible: client && !iconSpec && systemIconPath !== ""
 
                                                         Image {
                                                             id: sysImage
@@ -381,17 +447,16 @@ ShellRoot {
                         radius: 32
                         visible: Settings.data?.bar?.show_windowtitle ?? true
 
-                        Behavior on width { NumberAnimation { duration: 100 } }
+                        Behavior on width {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
 
                         Text {
                             id: activeWindow
                             anchors.centerIn: parent
-                            text: (Hyprland.activeToplevel
-                                   && Hyprland.activeToplevel.workspace
-                                   && Hyprland.focusedWorkspace
-                                   && Hyprland.activeToplevel.workspace.id === Hyprland.focusedWorkspace.id)
-                                ? (Hyprland.activeToplevel.title || "Desktop")
-                                : "Desktop"
+                            text: (Hyprland.activeToplevel && Hyprland.activeToplevel.workspace && Hyprland.focusedWorkspace && Hyprland.activeToplevel.workspace.id === Hyprland.focusedWorkspace.id) ? (Hyprland.activeToplevel.title || "Desktop") : "Desktop"
                             color: Colors.md3.primary
                             font.pixelSize: 14
                         }
@@ -438,9 +503,9 @@ ShellRoot {
                             }
 
                             text: {
-                                const hours = clock.date.getHours().toString().padStart(2, '0')
-                                const minutes = clock.date.getMinutes().toString().padStart(2, '0')
-                                return `  <b>${hours} ${minutes}</b>  `
+                                const hours = clock.date.getHours().toString().padStart(2, '0');
+                                const minutes = clock.date.getMinutes().toString().padStart(2, '0');
+                                return `  <b>${hours} ${minutes}</b>  `;
                             }
 
                             Behavior on rotation {
@@ -458,7 +523,7 @@ ShellRoot {
                                 repeat: true
                                 onRunningChanged: {
                                     if (!running)
-                                        clock.rotation = 0
+                                        clock.rotation = 0;
                                 }
                                 onTriggered: clock.rotation = (clock.rotation + 90) % 360
                             }
@@ -485,20 +550,20 @@ ShellRoot {
 
                         HoverHandler {
                             onHoveredChanged: {
-                                bar.trackArtHovered = hovered
+                                bar.trackArtHovered = hovered;
                                 if (hovered)
-                                    bar.openPlayerPopup()
+                                    bar.openPlayerPopup();
                                 else
-                                    bar.schedulePlayerPopupClose()
+                                    bar.schedulePlayerPopupClose();
                             }
                         }
 
                         TapHandler {
                             onTapped: {
                                 if (playerPopup.visible)
-                                    playerPopup.visible = false
+                                    playerPopup.visible = false;
                                 else
-                                    bar.openPlayerPopup()
+                                    bar.openPlayerPopup();
                             }
                         }
                     }
@@ -513,30 +578,39 @@ ShellRoot {
                     property int layoutTick: 0
 
                     function isBarItem(child, target) {
-                        if (!child || child === target) return false
-                        if (child === wifiPopup) return false
-                        if (!child.visible || child.width <= 0) return false
-                        return true
+                        if (!child || child === target)
+                            return false;
+                        if (child === wifiPopup)
+                            return false;
+                        if (!child.visible || child.width <= 0)
+                            return false;
+                        return true;
                     }
 
                     function isFirstVisible(item, _tick) {
-                        if (!item || !item.visible || item.width <= 0) return false
+                        if (!item || !item.visible || item.width <= 0)
+                            return false;
                         for (var i = 0; i < rightSection.children.length; i++) {
-                            var child = rightSection.children[i]
-                            if (!isBarItem(child, item)) continue
-                            if (child.x < item.x - 0.5) return false
+                            var child = rightSection.children[i];
+                            if (!isBarItem(child, item))
+                                continue;
+                            if (child.x < item.x - 0.5)
+                                return false;
                         }
-                        return true
+                        return true;
                     }
 
                     function isLastVisible(item, _tick) {
-                        if (!item || !item.visible || item.width <= 0) return false
+                        if (!item || !item.visible || item.width <= 0)
+                            return false;
                         for (var i = 0; i < rightSection.children.length; i++) {
-                            var child = rightSection.children[i]
-                            if (!isBarItem(child, item)) continue
-                            if (child.x > item.x + 0.5) return false
+                            var child = rightSection.children[i];
+                            if (!isBarItem(child, item))
+                                continue;
+                            if (child.x > item.x + 0.5)
+                                return false;
                         }
-                        return true
+                        return true;
                     }
                     Rectangle {
                         height: 25
@@ -549,11 +623,26 @@ ShellRoot {
                         bottomLeftRadius: isFirst ? 16 : hoverRadius
                         topRightRadius: isLast ? 16 : hoverRadius
                         bottomRightRadius: isLast ? 16 : hoverRadius
-
-                        Behavior on topLeftRadius { NumberAnimation { duration: 100 } }
-                        Behavior on bottomLeftRadius { NumberAnimation { duration: 100 } }
-                        Behavior on topRightRadius { NumberAnimation { duration: 100 } }
-                        Behavior on bottomRightRadius { NumberAnimation { duration: 100 } }
+                        Behavior on topLeftRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                        Behavior on bottomLeftRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                        Behavior on topRightRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                        Behavior on bottomRightRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
                         HoverHandler {
                             id: trayHover
                         }
@@ -580,10 +669,26 @@ ShellRoot {
                         topRightRadius: isLast ? 16 : hoverRadius
                         bottomRightRadius: isLast ? 16 : hoverRadius
 
-                        Behavior on topLeftRadius { NumberAnimation { duration: 100 } }
-                        Behavior on bottomLeftRadius { NumberAnimation { duration: 100 } }
-                        Behavior on topRightRadius { NumberAnimation { duration: 100 } }
-                        Behavior on bottomRightRadius { NumberAnimation { duration: 100 } }
+                        Behavior on topLeftRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                        Behavior on bottomLeftRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                        Behavior on topRightRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                        Behavior on bottomRightRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
 
                         Row {
                             anchors.verticalCenter: parent.verticalCenter
@@ -597,9 +702,48 @@ ShellRoot {
                             }
 
                             Icon {
+                                id: wifiStrengthIcon
                                 anchors.verticalCenter: parent.verticalCenter
-                                iconSource: "./assets/wifi.svg"
-                                iconColor: Colors.md3.primary
+
+                                readonly property var wifiDevice: {
+                                    if (root.wifiDevice)
+                                        return root.wifiDevice;
+                                    const devs = Networking.devices?.values ?? [];
+                                    for (let i = 0; i < devs.length; i++) {
+                                        if (devs[i] && devs[i].networks !== undefined)
+                                            return devs[i];
+                                    }
+                                    return null;
+                                }
+
+                                readonly property var activeNetwork: {
+                                    const nets = wifiDevice?.networks?.values ?? wifiDevice?.networks ?? [];
+                                    for (let i = 0; i < nets.length; i++) {
+                                        if (nets[i] && nets[i].connected)
+                                            return nets[i];
+                                    }
+                                    return null;
+                                }
+
+                                readonly property real strength: activeNetwork ? activeNetwork.signalStrength : 0
+                                readonly property bool isConnected: activeNetwork !== null
+
+                                name: {
+                                    if (!Networking.wifiEnabled)
+                                        return "wifi_off";
+                                    if (!isConnected || strength <= 0.05)
+                                        return "signal_wifi_0_bar";
+                                    if (strength >= 0.75)
+                                        return "wifi";
+                                    if (strength >= 0.45)
+                                        return "wifi_2_bar";
+                                    if (strength >= 0.2)
+                                        return "wifi_1_bar";
+                                    return "wifi_1_bar";
+                                }
+
+                                filled: isConnected && strength > 0.05
+                                color: Colors.md3.primary
                                 size: 16
                             }
                         }
@@ -607,9 +751,9 @@ ShellRoot {
                         MouseArea {
                             anchors.fill: parent
                             onClicked: {
-                                wifiPopup.visible = !wifiPopup.visible
+                                wifiPopup.visible = !wifiPopup.visible;
                                 if (wifiPopup.visible && root.wifiDevice) {
-                                    root.wifiDevice.scannerEnabled = true
+                                    root.wifiDevice.scannerEnabled = true;
                                 }
                             }
                         }
@@ -617,8 +761,8 @@ ShellRoot {
                         HoverHandler {
                             id: wifiHover
                             onHoveredChanged: {
-                                root.wifiButtonHovered = hovered
-                                root.syncWifiPopupState()
+                                root.wifiButtonHovered = hovered;
+                                root.syncWifiPopupState();
                             }
                         }
                     }
@@ -657,8 +801,14 @@ ShellRoot {
                                     radiusY: 20
                                     direction: PathArc.Counterclockwise
                                 }
-                                PathLine { x: 0; y: 20 }
-                                PathLine { x: 0; y: 0 }
+                                PathLine {
+                                    x: 0
+                                    y: 20
+                                }
+                                PathLine {
+                                    x: 0
+                                    y: 0
+                                }
                             }
                         }
 
@@ -685,8 +835,14 @@ ShellRoot {
                                     radiusY: 20
                                     direction: PathArc.Clockwise
                                 }
-                                PathLine { x: 0; y: 0 }
-                                PathLine { x: 0; y: 20 }
+                                PathLine {
+                                    x: 0
+                                    y: 0
+                                }
+                                PathLine {
+                                    x: 0
+                                    y: 20
+                                }
                             }
                         }
 
@@ -695,7 +851,6 @@ ShellRoot {
                             anchors.leftMargin: 20
                             anchors.bottomMargin: 20
                             clip: false
-
                             Rectangle {
                                 id: popupContentWrapper
                                 width: parent.width
@@ -739,8 +894,8 @@ ShellRoot {
 
                                 HoverHandler {
                                     onHoveredChanged: {
-                                        root.wifiPopupHovered = hovered
-                                        root.syncWifiPopupState()
+                                        root.wifiPopupHovered = hovered;
+                                        root.syncWifiPopupState();
                                     }
                                 }
 
@@ -754,50 +909,88 @@ ShellRoot {
                                         Layout.fillWidth: true
 
                                         Row {
-                                            spacing: 8
+                                            spacing: 60
                                             Layout.fillWidth: true
 
-                                            Button {
-                                                text: "󰤨  Wi-Fi"
-                                                onClicked: wifiPopup.activeTab = "wifi"
-                                                contentItem: Text {
-                                                    text: parent.text
-                                                    font.family: "NotoSansM Nerd Font"
-                                                    font.pixelSize: 14 * wifiPopup.uiScale
-                                                    font.bold: wifiPopup.activeTab === "wifi"
-                                                    color: wifiPopup.activeTab === "wifi" ? Colors.md3.primary : Colors.md3.on_surface_variant
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    verticalAlignment: Text.AlignVCenter
-                                                }
-                                                background: Rectangle { color: "transparent" }
+                                            Item {
+                                                width: 10
+                                                height: 10
                                             }
 
-                                            Button {
-                                                text: "󰂯  Bluetooth"
-                                                onClicked: wifiPopup.activeTab = "bluetooth"
-                                                contentItem: Text {
-                                                    text: parent.text
-                                                    font.family: "NotoSansM Nerd Font"
-                                                    font.pixelSize: 14 * wifiPopup.uiScale
-                                                    font.bold: wifiPopup.activeTab === "bluetooth"
-                                                    color: wifiPopup.activeTab === "bluetooth" ? Colors.md3.primary : Colors.md3.on_surface_variant
-                                                    horizontalAlignment: Text.AlignHCenter
-                                                    verticalAlignment: Text.AlignVCenter
+                                            Column {
+                                                spacing: 4
+
+                                                Button {
+                                                    id: wifiButton
+                                                    onClicked: wifiPopup.activeTab = "wifi"
+                                                    leftPadding: 20
+                                                    rightPadding: 20
+                                                    contentItem: Icon {
+                                                        anchors.centerIn: parent
+                                                        name: "wifi"
+                                                        size: 18 * wifiPopup.uiScale
+                                                        filled: wifiPopup.activeTab === "wifi"
+                                                        color: wifiPopup.activeTab === "wifi" ? Colors.md3.on_secondary_container : Colors.md3.on_surface_variant
+                                                    }
+                                                    background: Rectangle {
+                                                        id: wifiButtonBackground
+                                                        color: wifiPopup.activeTab === "wifi" ? Colors.md3.secondary_container : "transparent"
+                                                        radius: 16
+                                                        implicitWidth: 64
+                                                        implicitHeight: 36
+                                                    }
                                                 }
-                                                background: Rectangle { color: "transparent" }
+
+                                                Text {
+                                                    anchors.horizontalCenter: wifiButton.horizontalCenter
+                                                    text: "Wifi"
+                                                    font.pixelSize: 12
+                                                    font.weight: Font.Medium
+                                                    color: Colors.md3.secondary
+                                                }
+                                            }
+
+                                            Column {
+                                                spacing: 4
+
+                                                Button {
+                                                    id: bluetoothButton
+                                                    onClicked: wifiPopup.activeTab = "bluetooth"
+                                                    leftPadding: 20
+                                                    rightPadding: 20
+                                                    contentItem: Icon {
+                                                        anchors.centerIn: parent
+                                                        name: "bluetooth"
+                                                        size: 18 * wifiPopup.uiScale
+                                                        filled: wifiPopup.activeTab === "bluetooth"
+                                                        color: wifiPopup.activeTab === "bluetooth" ? Colors.md3.on_secondary_container : Colors.md3.on_surface_variant
+                                                    }
+                                                    background: Rectangle {
+                                                        color: wifiPopup.activeTab === "bluetooth" ? Colors.md3.secondary_container : "transparent"
+                                                        radius: 16
+                                                        implicitWidth: 64
+                                                        implicitHeight: 36
+                                                    }
+                                                }
+
+                                                Text {
+                                                    anchors.horizontalCenter: bluetoothButton.horizontalCenter
+                                                    text: "Bluetooth"
+                                                    font.pixelSize: 12
+                                                    font.weight: Font.Medium
+                                                    color: Colors.md3.secondary
+                                                }
                                             }
                                         }
 
                                         Switch {
                                             id: networkSwitch
-                                            checked: wifiPopup.activeTab === "wifi"
-                                                ? Networking.wifiEnabled
-                                                : (Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.powered : false)
+                                            checked: wifiPopup.activeTab === "wifi" ? Networking.wifiEnabled : (Bluetooth.defaultAdapter ? Bluetooth.defaultAdapter.powered : false)
                                             onToggled: {
                                                 if (wifiPopup.activeTab === "wifi") {
-                                                    Networking.wifiEnabled = checked
+                                                    Networking.wifiEnabled = checked;
                                                 } else if (Bluetooth.defaultAdapter) {
-                                                    Bluetooth.defaultAdapter.powered = checked
+                                                    Bluetooth.defaultAdapter.powered = checked;
                                                 }
                                             }
                                             indicator: Rectangle {
@@ -816,7 +1009,11 @@ ShellRoot {
                                                     radius: 13
                                                     anchors.verticalCenter: parent.verticalCenter
                                                     color: networkSwitch.checked ? Colors.md3.on_primary : Colors.md3.outline
-                                                    Behavior on x { NumberAnimation { duration: 100 } }
+                                                    Behavior on x {
+                                                        NumberAnimation {
+                                                            duration: 100
+                                                        }
+                                                    }
                                                 }
                                             }
                                         }
@@ -843,11 +1040,11 @@ ShellRoot {
                                                 anchors.margins: 9 * wifiPopup.uiScale
                                                 spacing: 8 * wifiPopup.uiScale
 
-                                                Label {
-                                                    text: modelData.signalStrength >= 0.7 ? "󰤨" : modelData.signalStrength >= 0.35 ? "󰤢" : "󰤟"
-                                                    font.family: "NotoSansM Nerd Font"
+                                                Icon {
+                                                    name: modelData.signalStrength >= 0.7 ? "wifi" : modelData.signalStrength >= 0.35 ? "wifi_2_bar" : "wifi_1_bar"
+                                                    size: 20
+                                                    filled: modelData.connected
                                                     color: Colors.md3.on_surface_variant
-                                                    font.pixelSize: 20
                                                     Layout.leftMargin: 10
                                                 }
 
@@ -901,11 +1098,11 @@ ShellRoot {
                                                 anchors.margins: 9 * wifiPopup.uiScale
                                                 spacing: 8 * wifiPopup.uiScale
 
-                                                Label {
-                                                    text: "󰂱"
-                                                    font.family: "NotoSansM Nerd Font"
+                                                Icon {
+                                                    name: modelData.connected ? "bluetooth_connected" : "bluetooth"
+                                                    size: 20
+                                                    filled: modelData.connected
                                                     color: Colors.md3.on_surface_variant
-                                                    font.pixelSize: 20
                                                     Layout.leftMargin: 10
                                                 }
 
@@ -919,8 +1116,10 @@ ShellRoot {
                                                 Button {
                                                     text: modelData.connected ? "Connected" : "Connect"
                                                     onClicked: {
-                                                        if (modelData.connected) modelData.disconnect()
-                                                        else modelData.connect()
+                                                        if (modelData.connected)
+                                                            modelData.disconnect();
+                                                        else
+                                                            modelData.connect();
                                                     }
                                                     contentItem: Text {
                                                         text: "  " + parent.text + "  "
@@ -961,10 +1160,26 @@ ShellRoot {
                         topRightRadius: isLast ? 16 : hoverRadius
                         bottomRightRadius: isLast ? 16 : hoverRadius
 
-                        Behavior on topLeftRadius { NumberAnimation { duration: 100 } }
-                        Behavior on bottomLeftRadius { NumberAnimation { duration: 100 } }
-                        Behavior on topRightRadius { NumberAnimation { duration: 100 } }
-                        Behavior on bottomRightRadius { NumberAnimation { duration: 100 } }
+                        Behavior on topLeftRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                        Behavior on bottomLeftRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                        Behavior on topRightRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                        Behavior on bottomRightRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
 
                         Item {
                             id: volumeModule
@@ -973,10 +1188,15 @@ ShellRoot {
                             anchors.verticalCenter: parent.verticalCenter
 
                             Behavior on width {
-                                SpringAnimation { spring: 5; damping: 0.3 }
+                                SpringAnimation {
+                                    spring: 5
+                                    damping: 0.3
+                                }
                             }
 
-                            HoverHandler { id: volumeHover }
+                            HoverHandler {
+                                id: volumeHover
+                            }
 
                             VolumeSlider {
                                 anchors.left: parent.left
@@ -986,17 +1206,36 @@ ShellRoot {
                                 anchors.verticalCenter: parent.verticalCenter
                                 height: 10
                                 opacity: volumeHover.hovered ? 1 : 0
-                                Behavior on opacity { NumberAnimation { duration: 150 } }
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: 150
+                                    }
+                                }
                             }
 
                             Icon {
                                 id: volumeText
+                                PwObjectTracker {
+                                    objects: [Pipewire.defaultAudioSink]
+                                }
                                 anchors.right: parent.right
                                 anchors.rightMargin: 10
                                 anchors.verticalCenter: parent.verticalCenter
-                                iconSource: root.volumeText === "muted" ? "./assets/mute.svg" : "./assets/volume.svg"
-                                iconColor: Colors.md3.primary
-                                size: 16
+                                property var volume: Pipewire.defaultAudioSink.audio.volume
+                                property var muted: Pipewire.defaultAudioSink.audio.muted
+                                name: {
+                                    if (muted || volume <= 0)
+                                        return "volume_off";
+                                    if (volume < 0.34)
+                                        return "volume_mute";
+                                    if (volume < 0.67)
+                                        return "volume_down";
+                                    return "volume_up";
+                                }
+
+                                filled: true
+                                color: Colors.md3.primary
+                                size: 18
                             }
                         }
                     }
@@ -1018,10 +1257,26 @@ ShellRoot {
                         topRightRadius: isLast ? 16 : hoverRadius
                         bottomRightRadius: isLast ? 16 : hoverRadius
 
-                        Behavior on topLeftRadius { NumberAnimation { duration: 100 } }
-                        Behavior on bottomLeftRadius { NumberAnimation { duration: 100 } }
-                        Behavior on topRightRadius { NumberAnimation { duration: 100 } }
-                        Behavior on bottomRightRadius { NumberAnimation { duration: 100 } }
+                        Behavior on topLeftRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                        Behavior on bottomLeftRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                        Behavior on topRightRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
+                        Behavior on bottomRightRadius {
+                            NumberAnimation {
+                                duration: 100
+                            }
+                        }
 
                         Item {
                             id: backlightModule
@@ -1029,10 +1284,15 @@ ShellRoot {
                             height: parent.height
                             anchors.verticalCenter: parent.verticalCenter
 
-                            HoverHandler { id: backlightHover }
+                            HoverHandler {
+                                id: backlightHover
+                            }
 
                             Behavior on width {
-                                SpringAnimation { spring: 5; damping: 0.3 }
+                                SpringAnimation {
+                                    spring: 5
+                                    damping: 0.3
+                                }
                             }
 
                             BacklightSlider {
@@ -1043,7 +1303,11 @@ ShellRoot {
                                 anchors.verticalCenter: parent.verticalCenter
                                 height: 10
                                 opacity: backlightHover.hovered ? 1 : 0
-                                Behavior on opacity { NumberAnimation { duration: 150 } }
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: 150
+                                    }
+                                }
                             }
 
                             Icon {
@@ -1051,8 +1315,44 @@ ShellRoot {
                                 anchors.right: parent.right
                                 anchors.rightMargin: 10
                                 anchors.verticalCenter: parent.verticalCenter
-                                iconSource: "./assets/backlight.svg"
-                                iconColor: Colors.md3.primary
+
+                                property real brightness: 0.75
+
+                                Process {
+                                    id: brightProc
+                                    command: ["brightnessctl", "-m"]
+                                    running: true
+
+                                    stdout: SplitParser {
+                                        onRead: data => {
+                                            const parts = data.trim().split(",");
+                                            if (parts.length >= 5) {
+                                                const current = parseFloat(parts[2]);
+                                                const max = parseFloat(parts[4]);
+                                                if (max > 0)
+                                                    backlightIcon.brightness = current / max;
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Timer {
+                                    interval: 1000
+                                    running: true
+                                    repeat: true
+                                    onTriggered: brightProc.running = true
+                                }
+
+                                name: {
+                                    if (backlightIcon.brightness < 0.50)
+                                        return "backlight_low";
+                                    if (backlightIcon.brightness > 0.50)
+                                        return "backlight_high";
+                                    return "brightness_high";
+                                }
+
+                                filled: true
+                                color: Colors.md3.primary
                                 size: 16
                             }
                         }
@@ -1074,7 +1374,12 @@ ShellRoot {
                         topRightRadius: isLast ? 16 : 4
                         bottomRightRadius: isLast ? 16 : 4
 
-                        Behavior on width { SpringAnimation { spring: 5; damping: 0.3 } }
+                        Behavior on width {
+                            SpringAnimation {
+                                spring: 5
+                                damping: 0.3
+                            }
+                        }
 
                         Row {
                             spacing: 5
@@ -1087,16 +1392,30 @@ ShellRoot {
                                 color: "#a6d394"
                                 radius: powerSaverHover.hovered ? 16 : 4
 
-                                Behavior on radius { NumberAnimation { duration: 100 } }
-                                Behavior on width { SpringAnimation { spring: 5; damping: 0.3 } }
+                                Behavior on radius {
+                                    NumberAnimation {
+                                        duration: 100
+                                    }
+                                }
+                                Behavior on width {
+                                    SpringAnimation {
+                                        spring: 5
+                                        damping: 0.3
+                                    }
+                                }
 
-                                Text { text: ""; anchors.centerIn: parent }
-                                HoverHandler { id: powerSaverHover }
+                                Text {
+                                    text: ""
+                                    anchors.centerIn: parent
+                                }
+                                HoverHandler {
+                                    id: powerSaverHover
+                                }
                                 TapHandler {
                                     onTapped: {
-                                        PowerProfiles.profile = PowerProfile.PowerSaver
-                                        batteryprogress.visible = true
-                                        powerprofilesContainer.visible = false
+                                        PowerProfiles.profile = PowerProfile.PowerSaver;
+                                        batteryprogress.visible = true;
+                                        powerprofilesContainer.visible = false;
                                     }
                                 }
                             }
@@ -1108,16 +1427,30 @@ ShellRoot {
                                 radius: balancedHover.hovered ? 16 : 4
                                 color: "#afc6ff"
 
-                                Behavior on radius { NumberAnimation { duration: 100 } }
-                                Behavior on width { SpringAnimation { spring: 5; damping: 0.3 } }
+                                Behavior on radius {
+                                    NumberAnimation {
+                                        duration: 100
+                                    }
+                                }
+                                Behavior on width {
+                                    SpringAnimation {
+                                        spring: 5
+                                        damping: 0.3
+                                    }
+                                }
 
-                                Text { text: "󰗑"; anchors.centerIn: parent }
-                                HoverHandler { id: balancedHover }
+                                Text {
+                                    text: "󰗑"
+                                    anchors.centerIn: parent
+                                }
+                                HoverHandler {
+                                    id: balancedHover
+                                }
                                 TapHandler {
                                     onTapped: {
-                                        PowerProfiles.profile = PowerProfile.Balanced
-                                        batteryprogress.visible = true
-                                        powerprofilesContainer.visible = false
+                                        PowerProfiles.profile = PowerProfile.Balanced;
+                                        batteryprogress.visible = true;
+                                        powerprofilesContainer.visible = false;
                                     }
                                 }
                             }
@@ -1129,31 +1462,53 @@ ShellRoot {
                                 radius: performanceHover.hovered ? 16 : 4
                                 color: "#ffb4ab"
 
-                                Behavior on radius { NumberAnimation { duration: 100 } }
-                                Behavior on width { SpringAnimation { spring: 5; damping: 0.3 } }
+                                Behavior on radius {
+                                    NumberAnimation {
+                                        duration: 100
+                                    }
+                                }
+                                Behavior on width {
+                                    SpringAnimation {
+                                        spring: 5
+                                        damping: 0.3
+                                    }
+                                }
 
-                                Text { text: ""; anchors.centerIn: parent }
-                                HoverHandler { id: performanceHover }
+                                Text {
+                                    text: ""
+                                    anchors.centerIn: parent
+                                }
+                                HoverHandler {
+                                    id: performanceHover
+                                }
                                 TapHandler {
                                     onTapped: {
-                                        PowerProfiles.profile = PowerProfile.Performance
-                                        batteryprogress.visible = true
-                                        powerprofilesContainer.visible = false
+                                        PowerProfiles.profile = PowerProfile.Performance;
+                                        batteryprogress.visible = true;
+                                        powerprofilesContainer.visible = false;
                                     }
                                 }
                             }
                         }
                     }
-
                     ProgressBar {
                         id: batteryprogress
                         readonly property bool isFirst: rightSection.isFirstVisible(this, rightSection.layoutTick)
                         readonly property bool isLast: rightSection.isLastVisible(this, rightSection.layoutTick)
 
+                        readonly property bool isCharging: {
+                            if (typeof UPower !== "undefined" && UPower.displayDevice) {
+                                return UPower.displayDevice.state === UPowerDeviceState.Charging || (!UPower.onBattery && UPower.displayDevice.percentage < 1.0);
+                            }
+                            if (typeof UPower !== "undefined")
+                                return !UPower.onBattery;
+                            return Boolean(root.isCharging);
+                        }
+
                         value: root.batteryLevel / 100
                         visible: Settings.get("bar.show_battery", true)
                         onVisibleChanged: rightSection.layoutTick++
-                        width: 50
+                        width: 58
                         height: 25
                         anchors.verticalCenter: parent.verticalCenter
 
@@ -1167,14 +1522,30 @@ ShellRoot {
                             bottomRightRadius: batteryprogress.isLast ? 16 : cornerRadius
                             color: Colors.md3.surface_container_highest
 
-                            Behavior on topLeftRadius { NumberAnimation { duration: 100 } }
-                            Behavior on bottomLeftRadius { NumberAnimation { duration: 100 } }
-                            Behavior on topRightRadius { NumberAnimation { duration: 100 } }
-                            Behavior on bottomRightRadius { NumberAnimation { duration: 100 } }
+                            Behavior on topLeftRadius {
+                                NumberAnimation {
+                                    duration: 100
+                                }
+                            }
+                            Behavior on bottomLeftRadius {
+                                NumberAnimation {
+                                    duration: 100
+                                }
+                            }
+                            Behavior on topRightRadius {
+                                NumberAnimation {
+                                    duration: 100
+                                }
+                            }
+                            Behavior on bottomRightRadius {
+                                NumberAnimation {
+                                    duration: 100
+                                }
+                            }
                         }
 
                         contentItem: Item {
-                            implicitWidth: 50
+                            implicitWidth: 58
                             implicitHeight: 25
 
                             Rectangle {
@@ -1184,23 +1555,44 @@ ShellRoot {
                                 bottomLeftRadius: batteryprogress.isFirst ? 16 : 4
                                 topRightRadius: batteryprogress.isLast ? 16 : 4
                                 bottomRightRadius: batteryprogress.isLast ? 16 : 4
-                                color: root.batteryLevel <= 20 ? "#ffb4ab" : Colors.md3.secondary_container
+                                color: batteryprogress.isCharging ? Colors.md3.primary_container : (root.batteryLevel <= 20 ? "#ffb4ab" : Colors.md3.secondary_container)
                             }
 
-                            Label {
-                                text: "<b>" + root.batteryText + "</b>"
+                            Row {
                                 anchors.centerIn: parent
-                                color: Colors.md3.primary
-                                font.pixelSize: 12
-                                Behavior on opacity { NumberAnimation { duration: 80 } }
+                                spacing: 2
+
+                                Icon {
+                                    id: chargingIcon
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: batteryprogress.isCharging
+                                    name: "bolt"
+                                    filled: true
+                                    color: Colors.md3.primary
+                                    size: 13
+                                }
+
+                                Label {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    text: "<b>" + root.batteryText + "</b>"
+                                    color: Colors.md3.primary
+                                    font.pixelSize: 12
+                                    Behavior on opacity {
+                                        NumberAnimation {
+                                            duration: 80
+                                        }
+                                    }
+                                }
                             }
                         }
 
-                        HoverHandler { id: batteryHover }
+                        HoverHandler {
+                            id: batteryHover
+                        }
                         TapHandler {
                             onTapped: {
-                                batteryprogress.visible = false
-                                powerprofilesContainer.visible = true
+                                batteryprogress.visible = false;
+                                powerprofilesContainer.visible = true;
                             }
                         }
                     }
@@ -1221,11 +1613,11 @@ ShellRoot {
                 HoverHandler {
                     target: playerPopup.contentItem
                     onHoveredChanged: {
-                        bar.playerPopupHovered = hovered
+                        bar.playerPopupHovered = hovered;
                         if (hovered)
-                            bar.openPlayerPopup()
+                            bar.openPlayerPopup();
                         else
-                            bar.schedulePlayerPopupClose()
+                            bar.schedulePlayerPopupClose();
                     }
                 }
 
@@ -1235,7 +1627,7 @@ ShellRoot {
                     repeat: true
                     onTriggered: {
                         if (root.mediaPlayer)
-                            root.position = root.mediaPlayer.position
+                            root.position = root.mediaPlayer.position;
                     }
                 }
 
@@ -1264,7 +1656,11 @@ ShellRoot {
                                     clip: true
                                     rotation: root.isPlaying ? 180 : 0
 
-                                    Behavior on rotation { NumberAnimation { duration: 400 } }
+                                    Behavior on rotation {
+                                        NumberAnimation {
+                                            duration: 400
+                                        }
+                                    }
 
                                     Timer {
                                         running: root.isPlaying && playerPopup.visible
@@ -1345,8 +1741,14 @@ ShellRoot {
                                 bottomLeftRadius: 16
                                 color: Colors.md3.secondary_container
 
-                                Behavior on radius { NumberAnimation { duration: 150 } }
-                                HoverHandler { id: rewindHover }
+                                Behavior on radius {
+                                    NumberAnimation {
+                                        duration: 150
+                                    }
+                                }
+                                HoverHandler {
+                                    id: rewindHover
+                                }
 
                                 Image {
                                     id: iconImage
@@ -1366,7 +1768,7 @@ ShellRoot {
                                 TapHandler {
                                     onTapped: {
                                         if (root.mediaPlayer && root.mediaPlayer.canGoPrevious)
-                                            root.mediaPlayer.previous()
+                                            root.mediaPlayer.previous();
                                     }
                                 }
                             }
@@ -1378,8 +1780,14 @@ ShellRoot {
                                 radius: playHover.hovered ? 16 : 4
                                 anchors.verticalCenter: parent.verticalCenter
 
-                                Behavior on radius { NumberAnimation { duration: 150 } }
-                                HoverHandler { id: playHover }
+                                Behavior on radius {
+                                    NumberAnimation {
+                                        duration: 150
+                                    }
+                                }
+                                HoverHandler {
+                                    id: playHover
+                                }
 
                                 Image {
                                     id: playIcon
@@ -1399,7 +1807,7 @@ ShellRoot {
                                 TapHandler {
                                     onTapped: {
                                         if (root.mediaPlayer && root.mediaPlayer.canTogglePlaying)
-                                            root.mediaPlayer.togglePlaying()
+                                            root.mediaPlayer.togglePlaying();
                                     }
                                 }
                             }
@@ -1413,8 +1821,14 @@ ShellRoot {
                                 bottomRightRadius: 16
                                 color: Colors.md3.secondary_container
 
-                                Behavior on radius { NumberAnimation { duration: 150 } }
-                                HoverHandler { id: forwardHover }
+                                Behavior on radius {
+                                    NumberAnimation {
+                                        duration: 150
+                                    }
+                                }
+                                HoverHandler {
+                                    id: forwardHover
+                                }
 
                                 Image {
                                     id: forwardIcon
@@ -1434,7 +1848,7 @@ ShellRoot {
                                 TapHandler {
                                     onTapped: {
                                         if (root.mediaPlayer && root.mediaPlayer.canGoNext)
-                                            root.mediaPlayer.next()
+                                            root.mediaPlayer.next();
                                     }
                                 }
                             }
